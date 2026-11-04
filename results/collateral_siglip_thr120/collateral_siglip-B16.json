@@ -1,0 +1,194 @@
+{
+ "model": "siglip-B16",
+ "status": "ok",
+ "smoke_test": false,
+ "dataset": "imagenette-val(1000 imgs, 10 classes, 1000-way zero-shot)",
+ "n_eval": 1000,
+ "thr": 120.72,
+ "notes": [
+  "weights set uses score \"max_entry\" over layers 0..5"
+ ],
+ "same_as": {},
+ "sets": {
+  "causal_k": {
+   "k": 15,
+   "layers": [
+    4,
+    5
+   ]
+  },
+  "rule_r0.5": {
+   "k": 5,
+   "layers": [
+    5
+   ]
+  },
+  "rule_r0.25": {
+   "k": 13,
+   "layers": [
+    5
+   ]
+  },
+  "data_driven_top10": {
+   "k": 10,
+   "layers": [
+    5
+   ]
+  },
+  "weights_top200": {
+   "k": 200,
+   "layers": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "random_matched": {
+   "k": 15,
+   "layers": [
+    4,
+    5
+   ]
+  }
+ },
+ "limits": "Imagenette: 10 classes (ceiling effect); thr and sets from the screening run; single seed; fp32",
+ "metric": "zero-shot 1000-way",
+ "n_templates": 7,
+ "conditions": [
+  {
+   "condition": "baseline",
+   "k": 0,
+   "acc": 0.818,
+   "top5": 0.962,
+   "cos_to_baseline_mean": 1.0,
+   "cos_to_baseline_min": 0.9999997019767761,
+   "pct_images_with_outlier": 100.0,
+   "mean_max_patch_norm": 224.4295196533203,
+   "reg_token_norm": null
+  },
+  {
+   "condition": "zero_token",
+   "k": 0,
+   "acc": 0.815,
+   "top5": 0.962,
+   "cos_to_baseline_mean": 0.9989705681800842,
+   "cos_to_baseline_min": 0.9773732423782349,
+   "pct_images_with_outlier": 100.0,
+   "mean_max_patch_norm": 225.030517578125,
+   "reg_token_norm": 41.47303009033203,
+   "d_acc": -0.003,
+   "d_acc_ci95": [
+    -0.008,
+    0.001
+   ]
+  },
+  {
+   "condition": "causal_k",
+   "k": 15,
+   "acc": 0.811,
+   "top5": 0.956,
+   "cos_to_baseline_mean": 0.9727293252944946,
+   "cos_to_baseline_min": 0.9060754179954529,
+   "pct_images_with_outlier": 0.0,
+   "mean_max_patch_norm": 83.51753234863281,
+   "reg_token_norm": 209.1754913330078,
+   "d_acc": -0.007,
+   "d_acc_ci95": [
+    -0.02,
+    0.005
+   ]
+  },
+  {
+   "condition": "rule_r0.5",
+   "k": 5,
+   "acc": 0.817,
+   "top5": 0.964,
+   "cos_to_baseline_mean": 0.9956045150756836,
+   "cos_to_baseline_min": 0.9731462597846985,
+   "pct_images_with_outlier": 99.80000305175781,
+   "mean_max_patch_norm": 144.12986755371094,
+   "reg_token_norm": 147.62554931640625,
+   "d_acc": -0.001,
+   "d_acc_ci95": [
+    -0.008,
+    0.006
+   ]
+  },
+  {
+   "condition": "rule_r0.25",
+   "k": 13,
+   "acc": 0.814,
+   "top5": 0.958,
+   "cos_to_baseline_mean": 0.979936420917511,
+   "cos_to_baseline_min": 0.9300280213356018,
+   "pct_images_with_outlier": 0.0,
+   "mean_max_patch_norm": 88.5394058227539,
+   "reg_token_norm": 206.45089721679688,
+   "d_acc": -0.004,
+   "d_acc_ci95": [
+    -0.014,
+    0.007
+   ]
+  },
+  {
+   "condition": "data_driven_top10",
+   "k": 10,
+   "acc": 0.818,
+   "top5": 0.958,
+   "cos_to_baseline_mean": 0.9812780022621155,
+   "cos_to_baseline_min": 0.9226405620574951,
+   "pct_images_with_outlier": 4.599999904632568,
+   "mean_max_patch_norm": 105.0895767211914,
+   "reg_token_norm": 187.6858367919922,
+   "d_acc": 0.0,
+   "d_acc_ci95": [
+    -0.012,
+    0.012
+   ]
+  },
+  {
+   "condition": "weights_top200",
+   "k": 200,
+   "acc": 0.807,
+   "top5": 0.956,
+   "cos_to_baseline_mean": 0.9608793258666992,
+   "cos_to_baseline_min": 0.8481189608573914,
+   "pct_images_with_outlier": 0.0,
+   "mean_max_patch_norm": 74.37589263916016,
+   "reg_token_norm": 206.1865692138672,
+   "d_acc": -0.011,
+   "d_acc_ci95": [
+    -0.025,
+    0.003
+   ]
+  },
+  {
+   "condition": "random_matched",
+   "k": 15,
+   "acc": 0.821,
+   "top5": 0.959,
+   "cos_to_baseline_mean": 0.9986701011657715,
+   "cos_to_baseline_min": 0.976078987121582,
+   "pct_images_with_outlier": 100.0,
+   "mean_max_patch_norm": 225.02110290527344,
+   "reg_token_norm": 40.71001434326172,
+   "d_acc": 0.003,
+   "d_acc_ci95": [
+    -0.003,
+    0.009
+   ]
+  }
+ ],
+ "attention": {
+  "n_images": 64,
+  "baseline_mass_on_outlier_patches": 0.4001344048883766,
+  "n_images_with_outliers": 64,
+  "register_mass_on_baseline_outlier_positions": 0.08974792755907401,
+  "register_mass_on_register_token": 0.2812134816776961,
+  "register_mass_on_residual_outlier_patches": 0.0
+ },
+ "seconds": 136.36476492881775
+}
