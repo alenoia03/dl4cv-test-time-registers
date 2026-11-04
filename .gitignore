@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+# data and archives (downloaded at run time)
+data/
+*.zip
+# smoke-test output
+reg_screen_smoke/
+reg_collateral_out_smoke/

@@ -1,0 +1,9 @@
+# Tested with open_clip_torch 3.3.0 and timm 1.0.30 (smoke tests) and on a Colab T4 GPU.
+torch
+torchvision
+timm>=1.0.30
+open_clip_torch>=3.3.0
+numpy
+matplotlib
+pillow
+datasets   # only for the Hugging Face fallback of Oxford-IIIT Pet
