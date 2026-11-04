@@ -1,6 +1,6 @@
 # dl4cv-test-time-registers
 
-DL4CV project (Bocconi), group "Tango, Kimchi e Pane Carasau" (Alessandro, Gaia, Carlotta).
+DL4CV project (Bocconi), group "Tango, Kimchi e Pane Carasau" (Alessandro Noia, Gaia Melis, Carlotta Bordoni).
 Paper #23: *Vision Transformers Don't Need Trained Registers* (Jiang et al., NeurIPS 2025).
 
 We study how robust the **register neurons** of the paper are: the MLP neurons that create high-norm outlier patch tokens,
