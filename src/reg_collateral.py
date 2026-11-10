@@ -62,16 +62,16 @@ def load_eval(a):
     if a.imagenet_val:
         ds = D.ImageFolder(a.imagenet_val)
         assert len(ds.classes) == 1000, '--imagenet-val must be a folder with the 1000 wnid sub-folders (found %d)' % len(ds.classes)
-        idx = _pick(len(ds), a.n_eval, 0)
+        idx = _pick(len(ds), a.n_eval, a.eval_seed)
         pils = [ds[int(i)][0].convert('RGB') for i in idx]
         return pils, np.array([ds.targets[int(i)] for i in idx]), 'imagenet-val(%d imgs)' % len(idx), None, None
     ds = D.Imagenette(a.data_root, split='val', size='320px', download=True)
     to_in = np.array([IMAGENETTE_IDX[w] for w in ds.wnids])
-    idx = _pick(len(ds), a.n_eval, 0)
+    idx = _pick(len(ds), a.n_eval, a.eval_seed)       # eval_seed=0: the 1000 images used in all earlier collateral runs
     pils = [ds[int(i)][0].convert('RGB') for i in idx]
     labs10 = np.array([ds[int(i)][1] for i in idx])
     dt = D.Imagenette(a.data_root, split='train', size='320px', download=True)     # k-NN train set (non-CLIP models only)
-    ti = _pick(len(dt), a.n_train, 1)
+    ti = _pick(len(dt), a.n_train, 1 + a.eval_seed)
     tr = ([dt[int(i)][0].convert('RGB') for i in ti], np.array([dt[int(i)][1] for i in ti]))
     return pils, to_in[labs10], 'imagenette-val(%d imgs, 10 classes, 1000-way zero-shot)' % len(idx), tr[0], tr[1]
 
@@ -111,10 +111,11 @@ def _attn_row0(mod, args):
         return None
 
 
-def forward(probe, x, neurons=None, register=False, attn=False):
+def forward(probe, x, neurons=None, register=False, attn=False, feats=False):
     """One forward pass. neurons: dict layer -> LongTensor (shift onto the extra token; needs register=True).
-    -> out (model output), rec: patch_norms (B,P) of the last block, reg_norm (B,) norm of the extra token at the last block or None,
-    attn (B, P) CLS attention on patches (and attn_reg (B,) mass on the extra token) if attn=True and supported."""
+    -> out (model output), rec: patch_norms (B,P) of the DETECTION block (default last; reg_screen --detect-layer), reg_norm (B,) norm of the extra token at that block or None,
+    attn (B, P) CLS attention on patches (and attn_reg (B,) mass on the extra token) if attn=True and supported;
+    feats (B, P, D) patch tokens after the last block (before the final norm) if feats=True."""
     vm = probe.vm
     rec, hooks = {'reg_norm': None, 'attn': None, 'attn_reg': None}, []
     last, bf, T, pre = probe.blocks[-1], probe.batch_first, probe.T, probe.prefix
@@ -141,17 +142,26 @@ def forward(probe, x, neurons=None, register=False, attn=False):
                     return (o2 if bf else o2.transpose(0, 1),) + tuple(args[1:])
                 hooks.append(probe.hook_mods[l].register_forward_pre_hook(pre_shift))
 
-    def post_last(m, args, out):
-        o = out[0] if isinstance(out, tuple) else out
-        bt = probe.btd(o)
+    def grab_norms(m, args, out):                                         # block output at the DETECTION layer (default: the last block)
+        bt = probe.btd(out[0] if isinstance(out, tuple) else out)
         if register:
-            rec['reg_norm'] = bt[:, -1].norm(dim=-1).float()
-            bt = bt[:, :-1]
+            rec['reg_norm'] = bt[:, -1].norm(dim=-1).float()              # extra token = last row
+        rec['patch_norms'] = bt[:, pre:pre + probe.P].norm(dim=-1).float()
+    def post_last(m, args, out):
+        if probe.det == probe.L - 1:
+            grab_norms(m, args, out)                                      # before the extra token is dropped
+        if feats:                                                         # patch tokens after the last block (extra token is the last row: excluded by the slice)
+            ob = out[0] if isinstance(out, tuple) else out
+            rec['feats'] = probe.btd(ob)[:, pre:pre + probe.P].float()
+        if register:                                                      # drop the extra token after the last block
+            o = out[0] if isinstance(out, tuple) else out
+            bt = probe.btd(o)[:, :-1]
             o = bt if bf else bt.transpose(0, 1)
             out = (o,) + tuple(out[1:]) if isinstance(out, tuple) else o
-        rec['patch_norms'] = bt[:, pre:pre + probe.P].norm(dim=-1).float()
         return out
     hooks.append(last.register_forward_hook(post_last))
+    if probe.det != probe.L - 1:
+        hooks.append(probe.blocks[probe.det].register_forward_hook(grab_norms))
     if attn:
         def pre_att(m, args, kwargs=None):
             a = _attn_row0(m, args)
@@ -236,7 +246,7 @@ def load_sets(key, screen_dir, a, probe):
                            '(v5+) with the default hook, or point --screen-dir to the new run' % (key, ai.get('hook_at')))
     thr = float(d['norms']['thr'])
     sets = {}
-    for nm in SET_NAMES:
+    for nm in SET_NAMES + [k_ for k_ in d['causal'] if k_.startswith(('authors_', 'ours_'))]:   # authors_* / ours_* = sets injected by make_authors_sets.py
         if nm in d['causal']:
             sets[nm] = [(int(l), int(n)) for l, n in d['causal'][nm]['neurons']]
     # weights-only top-N (global, best weight score, layers 0..scope)
@@ -326,16 +336,27 @@ def attn_stats(probe, X, neurons, thr, bs, dev):
 
 
 # ----------------------------------------------------------------------------- one model
+def screen_detect_layer(key, a):
+    """Absolute block index whose output norms defined the outliers in the screening JSON (reg_screen.py with --detect-layer);
+    JSONs without norm_by_layer (older runs) used the last block (-1)."""
+    p = os.path.join(a.screen_dir, key + '.json')
+    if a.smoke_test or not os.path.exists(p):
+        return -1
+    nb = json.load(open(p)).get('norm_by_layer')
+    return int(nb['detect_layer']) if nb and 'detect_layer' in nb else -1
+
+
 def run_model(key, a, data, dev, out_dir):
     t0 = time.time()
     pils, labels, dname, tr_pils, tr_lab = data
     vm = R.VM(key, a.smoke_test, dev)
     X = torch.stack([vm.tf(im) for im in pils])
+    R.DETECT_LAYER = screen_detect_layer(key, a)                          # same block as the screening run that produced thr and the sets
     probe = R.Probe(vm, X[:1].to(dev))
     thr, sets, notes = load_sets(key, a.screen_dir, a, probe)
     sets, same = dedup(sets)
     conds = [('baseline', None, False), ('zero_token', None, True)] + [(n, R.as_dict(v, dev), True) for n, v in sets.items()]
-    res = dict(model=key, status='ok', smoke_test=a.smoke_test, dataset=dname, n_eval=len(pils), thr=thr, notes=notes, same_as=same,
+    res = dict(model=key, status='ok', smoke_test=a.smoke_test, dataset=dname, n_eval=len(pils), eval_seed=a.eval_seed, thr=thr, detect_layer=int(probe.det), notes=notes, same_as=same,
                sets={n: dict(k=len(v), layers=sorted({int(l) for l, _ in v})) for n, v in sets.items()},
                limits='Imagenette: 10 classes (ceiling effect); thr and sets from the screening run; single seed; fp32')
     if a.attn_only:                                      # recompute only the attention statistics + figure, keep the rest of an existing JSON
@@ -478,6 +499,7 @@ def main():
     p.add_argument('--data-root', default='/content/data')
     p.add_argument('--imagenet-val', default=None, help='folder of the real ImageNet val set (1000 wnid sub-folders); default: Imagenette val')
     p.add_argument('--n-eval', type=int, default=1000)
+    p.add_argument('--eval-seed', type=int, default=0, help='seed of the evaluation (and k-NN train) image subset; 0 = the subset used in all earlier runs')
     p.add_argument('--n-train', type=int, default=1000, help='k-NN train images (DINOv2 / DeiT / MAE only)')
     p.add_argument('--n-attn', type=int, default=64)
     p.add_argument('--weights-n', type=int, default=200, help='size of the weights-only set (0 = skip)')

@@ -1,0 +1,5 @@
+model,status,prefix_tokens,detect_method,median_ratio,ashman_d,valley_prom,thr,outlier_patch_pct,sat_layer,n_layers,k,k_rule05,sel_layers,succ_causal_k,succ_rule05,succ_rule025,succ_top10,succ_weights10,succ_random10,best_weight_score,auroc_top10
+eva02clip-B16,no_outliers,1,,1.3210612873722511,2.7410575920789575,nan,168.87207793649523,,,,,,,,,,,,,,
+dinov2-S14,no_outliers,1,,1.2097189109347815,2.209572842130809,nan,7.795265436171434,,,,,,,,,,,,,,
+deit-B16,no_outliers,1,,1.9274328581352935,3.226157719397757,1.1865793780687397,133.93698090978714,,,,,,,,,,,,,,
+mae-B16,no_outliers,1,,1.1253429136003272,2.810449897255082,nan,74.94131469725167,,,,,,,,,,,,,,

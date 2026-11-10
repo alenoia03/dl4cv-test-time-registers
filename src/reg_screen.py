@@ -65,6 +65,11 @@ class VM:
 
     def __init__(self, key, smoke, dev):
         backend, name, tag, img = MODELS[key]
+        if IMG_SIZE is not None:
+            if backend == 'timm':
+                img = IMG_SIZE                                    # timm resamples the pretrained position embeddings to the new size
+            else:
+                print('[%s] --img-size is ignored for open_clip models (they keep their native size)' % key)
         self.key, self.backend, self.name, self.tag = key, backend, name, tag
         if backend == 'openclip':
             import open_clip
@@ -85,6 +90,8 @@ class VM:
             p.requires_grad_(False)
 
 
+DETECT_LAYER = -1             # --detect-layer: block whose OUTPUT norms define the outliers (-1 = last block; the official DINOv2-L config uses -2)
+IMG_SIZE = None               # --img-size: input resolution override (timm models only)
 HOOK_AT_NORM = False          # --hook-at-mlp-norm: legacy behaviour for MLPs with an internal LayerNorm (EVA02); see mlp_parts
 
 
@@ -131,6 +138,8 @@ class Probe:
     def __init__(self, vm, example):
         self.vm, self.blocks = vm, vm.blocks
         self.L = len(self.blocks)
+        self.det = self.L + DETECT_LAYER if DETECT_LAYER < 0 else DETECT_LAYER     # block index of the detection layer
+        assert 0 <= self.det < self.L, 'bad --detect-layer'
         parts = [mlp_parts(b) for b in self.blocks]
         self.hook_mods = [p[0] for p in parts]
         self.N = parts[0][1].in_features
@@ -155,11 +164,11 @@ class Probe:
     def run(self, x, shift=None, mask=None, norm_layers=None):
         """shift = (dict layer -> LongTensor of neurons, LongTensor target token index per image (absolute));
         mask = bool (B,P) outlier mask -> returns per-layer sum over images-with-outliers of the per-image mean |act| on outlier patches;
-        norm_layers = 'all' | 'last' -> returns patch norms (B,P) of block outputs."""
+        norm_layers = 'all' | 'last' (= the detection layer, default the last block) -> returns patch norms (B,P) of block outputs."""
         out = {'norms': {}, 'acc': {}}
         hooks = []
         for l, b in enumerate(self.blocks):
-            if norm_layers == 'all' or (norm_layers == 'last' and l == self.L - 1):
+            if norm_layers == 'all' or (norm_layers == 'last' and l == self.det):
                 hooks.append(b.register_forward_hook(
                     lambda m, i, o, l=l: out['norms'].__setitem__(
                         l, self.btd(o[0] if isinstance(o, tuple) else o)[:, self.prefix:].norm(dim=-1).float())))
@@ -172,10 +181,13 @@ class Probe:
                 hooks.append(hm.register_forward_pre_hook(pre_shift))
             if mask is not None:
                 def pre_score(m, args, l=l):
-                    a = self.btd(args[0])[:, self.prefix:].abs().float()      # (B,P,N)
+                    full = self.btd(args[0]).float()                           # (B,T,N) signed activations, all tokens
+                    a = full[:, self.prefix:].abs()                            # (B,P,N)
                     w = mask.float()
                     cnt = w.sum(1)
                     per = (a * w[..., None]).sum(1) / cnt.clamp_min(1)[:, None]
+                    if getattr(self, 'sparsity_filter', False):                # authors' optional filter: neuron kept in an image if >= 50% of ALL tokens have activation < 0.5
+                        per = per * ((full < 0.5).sum(1) >= 0.5 * full.shape[1]).float()
                     out['acc'][l] = per[cnt > 0].sum(0)
                 hooks.append(hm.register_forward_pre_hook(pre_score))
         try:
@@ -381,7 +393,7 @@ def causal_test(probe, imgs, pairs, thr, dev, seed, bs):
     for s in range(0, len(imgs), bs):
         x = imgs[s:s + bs].to(dev)
         tp = torch.randint(0, probe.P, (x.shape[0],), generator=g).to(dev)   # target patch (0-based among patches)
-        norms = probe.run(x, shift=(neurons, tp + probe.prefix), norm_layers='last')['norms'][probe.L - 1]
+        norms = probe.run(x, shift=(neurons, tp + probe.prefix), norm_layers='last')['norms'][probe.det]
         t = norms.gather(1, tp[:, None])[:, 0]
         o = norms.scatter(1, tp[:, None], -1.0).max(1).values
         ok += int(((t > thr) & (o < thr)).sum().item())
@@ -417,6 +429,7 @@ def screen_model(key, a, pils, dev, out_dir=None):
     vm = VM(key, a.smoke_test, dev)
     x_all = torch.stack([vm.tf(im) for im in pils])
     probe = Probe(vm, x_all[:1].to(dev))
+    probe.sparsity_filter = bool(a.sparsity_filter)
     L, N, prefix, P = probe.L, probe.N, probe.prefix, probe.P
     ev, cal = x_all[:a.n_causal], x_all[a.n_causal:]
     res = dict(model=key, backend=vm.backend, arch=vm.name, pretrained=vm.tag, status='ok', smoke_test=a.smoke_test,
@@ -434,7 +447,16 @@ def screen_model(key, a, pils, dev, out_dir=None):
         o = probe.run(cal[s:s + a.bs].to(dev), norm_layers='all')['norms']
         NL.append(torch.stack([o[l] for l in range(L)], 1).cpu())             # (B,L,P)
     NL = torch.cat(NL).numpy()
-    last = NL[:, -1]
+    last = NL[:, probe.det]                                                   # norms of the detection layer (default: last block)
+    res['norm_by_layer'] = dict(p50=[float(v) for v in np.percentile(NL, 50, axis=(0, 2))], p99=[float(v) for v in np.percentile(NL, 99, axis=(0, 2))],
+                                max=[float(v) for v in NL.max(axis=(0, 2))], detect_layer=int(probe.det))
+    scan = []                                                                 # same detection rule on the output of EVERY block (diagnostic, no effect on the run)
+    for l_ in range(L):
+        g_ = detect_outliers(NL[:, l_], ratio_min=a.ratio_min, d_min=a.d_min, min_prom=a.min_prom)
+        scan.append(dict(layer=l_, has_outliers=bool(g_['has_outliers']), method=g_['method'], thr=float(g_['thr']), median_ratio=float(g_['median_ratio']),
+                         ashman_d=float(g_['ashman_d']), valley_prominence=float(g_['valley_prominence'])))
+    res['detect_scan'] = scan
+    print('[%s] detection rule on every block output: outliers at blocks %s (run uses block %d)' % (key, [e['layer'] for e in scan if e['has_outliers']], probe.det))
     pct = np.percentile(last, [50, 90, 99, 100])
     gap = detect_outliers(last, ratio_min=a.ratio_min, d_min=a.d_min, min_prom=a.min_prom)
     if a.smoke_test:                                                          # mechanics only: force some outliers
@@ -456,6 +478,11 @@ def screen_model(key, a, pils, dev, out_dir=None):
     has = a.thr is not None or gap['has_outliers']
     if a.transfer_from:
         res['transfer'] = transfer_eval(probe, ev, key, a, float(thr), has, dev)
+    if a.scan_only:                                                           # diagnostic: only detection (+ detect_scan), no layers / scores / causal tests
+        res['status'] = 'scan_only'
+        res['detected_outliers_at_detect_layer'] = bool(has)
+        res['seconds'] = time.time() - t0
+        return res, None
     if not has and not a.force:
         res['status'] = 'no_outliers'
         res['seconds'] = time.time() - t0
@@ -589,6 +616,9 @@ def smoke_checks(probe, cal, mask, S, dev, bs):
     h.remove()
     a = cap['a'][:, probe.prefix:].abs()
     per = torch.stack([a[b][m[b]].mean(0) for b in range(len(x)) if m[b].any()])
+    if getattr(probe, 'sparsity_filter', False):                              # brute-force version of the authors' filter, per image
+        keep = torch.stack([((cap['a'][b].float() < 0.5).sum(0) >= 0.5 * cap['a'].shape[1]).float() for b in range(len(x)) if m[b].any()])
+        per = per * keep
     sc = probe.run(x, mask=m)['acc'][l0]
     ok_score = bool(torch.allclose(per.sum(0), sc, rtol=1e-3, atol=1e-5))
     idx = torch.tensor([0, 3, 5], device=dev)
@@ -613,7 +643,7 @@ def make_figure(res, aux, path):
     h, e = res['norms']['hist_log_norm']
     ax[0].stairs(h, e)
     ax[0].axvline(math.log(res['norms']['thr']), color='r', ls='--', label='thr = %.1f' % res['norms']['thr'])
-    ax[0].set_xlabel('log patch norm (last block)'); ax[0].set_ylabel('patches'); ax[0].set_yscale('log'); ax[0].legend()
+    ax[0].set_xlabel('log patch norm (detection layer)'); ax[0].set_ylabel('patches'); ax[0].set_yscale('log'); ax[0].legend()
     ax[0].set_title('median ratio %.2f, Ashman D %.1f' % (res['norms']['median_ratio'], res['norms']['ashman_d']))
     if res.get('layers') and res['layers']['outlier_over_normal_norm_ratio'] is not None:
         r = res['layers']['outlier_over_normal_norm_ratio']
@@ -727,6 +757,10 @@ def main():
     p.add_argument('--n-images', type=int, default=500)
     p.add_argument('--n-causal', type=int, default=100)
     p.add_argument('--bs', type=int, default=16)
+    p.add_argument('--scan-only', action='store_true', help='only run the detection (on --detect-layer) and the per-block detect_scan; skip neuron selection and causal tests (fast)')
+    p.add_argument('--detect-layer', type=int, default=-1, help='block whose output norms define the outliers (negative = from the end; -1 = last block, default; the official DINOv2-L config uses -2)')
+    p.add_argument('--img-size', type=int, default=None, help='input resolution for timm models (DINOv2, DeiT, MAE), e.g. 448 or 518; a multiple of the patch size (14 for DINOv2). '
+                   'Default: 224. Slower and more memory (use a smaller --bs)')
     p.add_argument('--r', type=float, default=0.5, help='baseline rule k = #{score >= r*max} (the r=0.25 rule is reported too)')
     p.add_argument('--k-target', type=float, default=0.95, help='causal-k: success rate on calibration images that k must reach')
     p.add_argument('--n-k-scan', type=int, default=50, help='calibration images used to choose k')
@@ -747,6 +781,7 @@ def main():
                    help='image set used for detection / calibration / held-out test (default Imagenette val; pets = Oxford-IIIT Pet test)')
     p.add_argument('--transfer-from', default=None, metavar='DIR',
                    help='folder with the JSONs of a previous run (e.g. reg_screen_out): its neuron sets are also evaluated on the held-out images of THIS dataset')
+    p.add_argument('--sparsity-filter', action='store_true', help="authors' optional filter in the neuron score (apply_sparsity_filter=True in their notebook): a neuron counts in an image only if >= 50%% of the tokens have activation < 0.5")
     p.add_argument('--smoke-test', action='store_true')
     a = p.parse_args()
     if a.list_models:
@@ -763,8 +798,10 @@ def main():
     if bad:
         sys.exit('unknown model key(s): %s (use --list-models)' % bad)
     torch.manual_seed(a.seed); np.random.seed(a.seed)
-    global HOOK_AT_NORM
+    global HOOK_AT_NORM, IMG_SIZE, DETECT_LAYER
     HOOK_AT_NORM = a.hook_at_mlp_norm
+    IMG_SIZE = a.img_size
+    DETECT_LAYER = a.detect_layer
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
     print('device:', dev, '| models:', keys, '| out-dir:', out_dir)
     pils = load_pils(a)
@@ -773,14 +810,14 @@ def main():
         path = os.path.join(out_dir, key + '.json')
         if os.path.exists(path) and not a.overwrite:
             old = json.load(open(path))
-            if old.get('status') in ('ok', 'no_outliers'):
+            if old.get('status') in ('ok', 'no_outliers', 'scan_only'):
                 print('[%s] already done (%s) -> skipped' % (key, old['status']))
                 results.append(old)
                 continue
         print('\n=== %s ===' % key)
         try:
             res, aux = screen_model(key, a, pils, dev, out_dir)
-            if res['status'] == 'ok' or aux is None:
+            if res['status'] == 'ok' or (aux is None and res['status'] != 'scan_only'):
                 try:
                     make_figure(res, aux, os.path.join(out_dir, 'figures', key + '.png'))
                 except Exception as e:
@@ -800,7 +837,7 @@ def main():
         print('\nmodels with errors (see the "traceback" field in their JSON):', errs)
     print('\nsaved in', out_dir)
     if a.smoke_test:
-        bad = [r['model'] for r in results if r['status'] != 'ok' or not all(r.get('smoke_checks', {}).values())]
+        bad = [r['model'] for r in results if (r['status'] != ('scan_only' if a.scan_only else 'ok')) or (not a.scan_only and not all(r.get('smoke_checks', {}).values()))]
         print('SMOKE TEST', 'FAILED for: %s' % bad if bad else 'PASSED (mechanics only)')
         sys.exit(1 if bad else 0)
 

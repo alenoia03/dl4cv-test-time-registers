@@ -1,0 +1,179 @@
+{
+ "model": "dinov2-B14",
+ "status": "ok",
+ "smoke_test": false,
+ "dataset": "imagenette-val(1000 imgs, 10 classes, 1000-way zero-shot)",
+ "n_eval": 1000,
+ "thr": 47.58675346976817,
+ "detect_layer": 8,
+ "notes": [
+  "weights set uses score \"align_top20\" over layers 0..8"
+ ],
+ "same_as": {
+  "rule_r0.25": "rule_r0.5"
+ },
+ "sets": {
+  "causal_k": {
+   "k": 5,
+   "layers": [
+    7,
+    8
+   ]
+  },
+  "rule_r0.5": {
+   "k": 3,
+   "layers": [
+    8
+   ]
+  },
+  "data_driven_top10": {
+   "k": 10,
+   "layers": [
+    6,
+    7,
+    8
+   ]
+  },
+  "weights_top200": {
+   "k": 200,
+   "layers": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ]
+  },
+  "random_matched": {
+   "k": 5,
+   "layers": [
+    7,
+    8
+   ]
+  }
+ },
+ "limits": "Imagenette: 10 classes (ceiling effect); thr and sets from the screening run; single seed; fp32",
+ "metric": "kNN(k=20) on CLS, train/test with the same condition",
+ "conditions": [
+  {
+   "condition": "baseline",
+   "k": 0,
+   "acc": 0.999,
+   "top5": null,
+   "cos_to_baseline_mean": 1.0,
+   "cos_to_baseline_min": 0.9999997615814209,
+   "pct_images_with_outlier": 100.0,
+   "mean_max_patch_norm": 485.85906982421875,
+   "reg_token_norm": null
+  },
+  {
+   "condition": "zero_token",
+   "k": 0,
+   "acc": 0.999,
+   "top5": null,
+   "cos_to_baseline_mean": 0.9909570813179016,
+   "cos_to_baseline_min": 0.9339940547943115,
+   "pct_images_with_outlier": 100.0,
+   "mean_max_patch_norm": 495.6783447265625,
+   "reg_token_norm": 8.339594841003418,
+   "d_acc": 0.0,
+   "d_acc_ci95": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "condition": "causal_k",
+   "k": 5,
+   "acc": 0.999,
+   "top5": null,
+   "cos_to_baseline_mean": 0.9882281422615051,
+   "cos_to_baseline_min": 0.9122766256332397,
+   "pct_images_with_outlier": 0.0,
+   "mean_max_patch_norm": 17.148685455322266,
+   "reg_token_norm": 513.2218017578125,
+   "d_acc": 0.0,
+   "d_acc_ci95": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "condition": "rule_r0.5",
+   "k": 3,
+   "acc": 0.999,
+   "top5": null,
+   "cos_to_baseline_mean": 0.9729467034339905,
+   "cos_to_baseline_min": 0.8904772400856018,
+   "pct_images_with_outlier": 83.20000457763672,
+   "mean_max_patch_norm": 59.34150314331055,
+   "reg_token_norm": 489.0304260253906,
+   "d_acc": 0.0,
+   "d_acc_ci95": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "condition": "data_driven_top10",
+   "k": 10,
+   "acc": 0.999,
+   "top5": null,
+   "cos_to_baseline_mean": 0.9849504232406616,
+   "cos_to_baseline_min": 0.9385892748832703,
+   "pct_images_with_outlier": 0.0,
+   "mean_max_patch_norm": 11.345364570617676,
+   "reg_token_norm": 437.4603576660156,
+   "d_acc": 0.0,
+   "d_acc_ci95": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "condition": "weights_top200",
+   "k": 200,
+   "acc": 0.998,
+   "top5": null,
+   "cos_to_baseline_mean": 0.9277786016464233,
+   "cos_to_baseline_min": 0.6461469531059265,
+   "pct_images_with_outlier": 0.0,
+   "mean_max_patch_norm": 15.967809677124023,
+   "reg_token_norm": 519.6799926757812,
+   "d_acc": -0.001,
+   "d_acc_ci95": [
+    -0.003,
+    0.0
+   ]
+  },
+  {
+   "condition": "random_matched",
+   "k": 5,
+   "acc": 0.999,
+   "top5": null,
+   "cos_to_baseline_mean": 0.990747332572937,
+   "cos_to_baseline_min": 0.932276725769043,
+   "pct_images_with_outlier": 100.0,
+   "mean_max_patch_norm": 495.32659912109375,
+   "reg_token_norm": 8.507874488830566,
+   "d_acc": 0.0,
+   "d_acc_ci95": [
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "attention": {
+  "n_images": 64,
+  "baseline_mass_on_outlier_patches": 0.25895668438170105,
+  "n_images_with_outliers": 64,
+  "register_mass_on_baseline_outlier_positions": 0.04087025085755158,
+  "register_mass_on_register_token": 0.16689229849725962,
+  "register_mass_on_residual_outlier_patches": 0.0
+ },
+ "seconds": 229.34133911132812
+}

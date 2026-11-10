@@ -90,6 +90,237 @@ Per i modelli da fare per primi: `--models openclip-B16,openclip-L14,siglip-B16,
 ```
 4. Scarica: `!zip -qr reg_screen_seed1.zip reg_screen_seed1 compare_seed1.md` e `files.download('reg_screen_seed1.zip')`.
 
+## 9. DINOv2-L a risoluzione più alta (`--img-size`)
+Il verdetto `no_outliers` di DINOv2-L (e di DeiT/MAE) è stato ottenuto a 224 px. Il paper usa DINOv2-L con outlier (soglia 150, top_layer 17), quindi si controlla se a risoluzione più alta compaiono. `--img-size` vale solo per i modelli timm (DINOv2, DeiT, MAE); i pesi di posizione vengono ricampionati da timm.
+1. Carica `reg_screen.py` (versione con `--img-size`) e `reg_compare.py`. Smoke test: `!python reg_screen.py --smoke-test`.
+2. Run (meno immagini e batch piccolo: più lento e più memoria; tempi non misurati):
+```
+!python reg_screen.py --models dinov2-L14 --img-size 448 --n-images 200 --n-causal 50 --bs 4 --out-dir reg_dinov2L_448
+!python reg_screen.py --models dinov2-L14 --img-size 518 --n-images 200 --n-causal 50 --bs 4 --out-dir reg_dinov2L_518
+```
+Se compare `CUDA out of memory`: `--bs 2`. Se un run supera ~30 minuti, interrompi e scrivimelo.
+3. Scarica: `!zip -qr reg_dinov2L.zip reg_dinov2L_448 reg_dinov2L_518` e `files.download('reg_dinov2L.zip')`.
+Leggi il risultato guardando `status` (ok / no_outliers), il rapporto mediano, D di Ashman, e la figura.
+
+### 9b. Protocollo del repo degli autori: norme misurate sul penultimo blocco (`--detect-layer -2`)
+Nel repo degli autori `configs/dinov2_large.yaml` ha `detect_outliers_layer: -2`, `register_norm_threshold: 150`, `highest_layer: 17`, `top_k: 50`: le norme si misurano sull'output del penultimo blocco, non dell'ultimo. `--detect-layer` (default -1 = vecchio comportamento) permette lo stesso. Il JSON ora salva anche `norm_by_layer` (mediana, p99 e massimo delle norme per ogni blocco).
+```
+!python reg_screen.py --models dinov2-L14 --detect-layer -2 --out-dir reg_dinov2L_det2
+!python reg_screen.py --models dinov2-L14 --detect-layer -2 --thr 150 --out-dir reg_dinov2L_det2_thr150
+!zip -qr reg_dinov2L_det2.zip reg_dinov2L_det2 reg_dinov2L_det2_thr150
+from google.colab import files; files.download('reg_dinov2L_det2.zip')
+```
+Il primo run usa la regola automatica; il secondo la soglia 150 del paper (se il primo non trova outlier). Richiede la versione di `reg_screen.py` con `--detect-layer`. Se compare `CUDA out of memory`, aggiungi `--bs 8`.
+
+### 9c. Dopo la scoperta su DINOv2-L: ricontrollo dei modelli senza outlier + danno collaterale di DINOv2-L
+Serve la versione di `reg_screen.py` con `--detect-layer` e `detect_scan` (esito della regola su ogni blocco, salvato nel JSON) e `reg_collateral.py` aggiornato (legge da solo il blocco di rilevamento dal JSON dello screening).
+1. Modelli senza outlier sull'ultimo blocco, rilevamento sul penultimo (i tempi non sono misurati; sono modelli piccoli o medi):
+```
+!python reg_screen.py --models deit-B16,dinov2-S14,eva02clip-B16,mae-B16 --detect-layer -2 --out-dir reg_screen_det2
+```
+2. Danno collaterale di DINOv2-L (serve `reg_dinov2L_det2`, la cartella della run con `--detect-layer -2`):
+```
+!python reg_collateral.py --smoke-test
+!python reg_collateral.py --models dinov2-L14 --screen-dir reg_dinov2L_det2 --out-dir reg_collateral_dinov2L
+```
+3. Facoltativo, robustezza di DINOv2-L su Pets:
+```
+!python reg_screen.py --models dinov2-L14 --detect-layer -2 --dataset pets --out-dir reg_dinov2L_det2_pets --transfer-from reg_dinov2L_det2
+```
+4. Scarica: `!zip -qr det2.zip reg_screen_det2 reg_collateral_dinov2L reg_dinov2L_det2_pets` e `files.download('det2.zip')` (ometti le cartelle non create).
+
+### 9d. DeiT-B16: outlier tra i blocchi 5 e 8 (`--detect-layer 7`)
+`detect_scan` ha trovato outlier su DeiT-B16 nei blocchi 5-8 (massimo al blocco 7: rapporto 4.66, D 6.34), invisibili sull'ultimo blocco. Run completa su quel blocco (`--detect-layer` accetta anche indici positivi) e danno collaterale:
+```
+!python reg_screen.py --models deit-B16 --detect-layer 7 --out-dir reg_deit_det7
+!python reg_collateral.py --models deit-B16 --screen-dir reg_deit_det7 --out-dir reg_collateral_deit
+!zip -qr deit_det7.zip reg_deit_det7 reg_collateral_deit
+from google.colab import files; files.download('deit_det7.zip')
+```
+Il risultato `no_outliers` può comunque ripresentarsi se la run su quel blocco non trova un insieme di neuroni: in quel caso il JSON ha `status: no_outliers` o l'errore nel campo `traceback`.
+
+### 9e. `detect_scan` sui 5 modelli con outlier (solo rilevamento, veloce)
+`--scan-only` esegue solo il rilevamento (sull'ultimo blocco, come le run precedenti) e salva nel JSON l'esito della regola su OGNI blocco (`detect_scan`), senza selezione dei neuroni né test causali. Serve a sapere se per questi modelli altri blocchi darebbero verdetti o soglie diverse.
+```
+!python reg_screen.py --scan-only --models openclip-B16,openclip-L14,siglip-B16,eva02clip-L14,dinov2-B14 --out-dir reg_scan5
+!zip -qr reg_scan5.zip reg_scan5
+from google.colab import files; files.download('reg_scan5.zip')
+```
+Smoke test prima: `!python reg_screen.py --smoke-test`. Richiede la versione di `reg_screen.py` con `--scan-only`. Il JSON ha `status: scan_only`.
+
+### 9f. SigLIP-B16 rilevato sul blocco con separazione migliore (`--detect-layer 6`) + scansione di DINOv2-L
+Test dell'ipotesi che l'instabilità di soglia e di k di SigLIP dipenda dal blocco di misura (sull'ultimo blocco: rapporto 1.48, D 2.06; sul blocco 6: rapporto 18.7, D 12.1). Tre run (Imagenette seed 0, Imagenette con altre immagini, Pets) e confronto:
+```
+!python reg_screen.py --models siglip-B16 --detect-layer 6 --out-dir reg_sig6_seed0
+!python reg_screen.py --models siglip-B16 --detect-layer 6 --data-seed 1 --seed 1 --out-dir reg_sig6_seed1 --transfer-from reg_sig6_seed0
+!python reg_screen.py --models siglip-B16 --detect-layer 6 --dataset pets --out-dir reg_sig6_pets --transfer-from reg_sig6_seed0
+!python reg_compare.py reg_sig6_seed0 reg_sig6_seed1 --out compare_sig6_seed1.md
+!python reg_compare.py reg_sig6_seed0 reg_sig6_pets --out compare_sig6_pets.md
+!python reg_screen.py --scan-only --models dinov2-L14 --out-dir reg_scan_dinov2L
+!zip -qr sig6.zip reg_sig6_seed0 reg_sig6_seed1 reg_sig6_pets reg_scan_dinov2L compare_sig6_seed1.md compare_sig6_pets.md
+from google.colab import files; files.download('sig6.zip')
+```
+Il passo Pets scarica le immagini la prima volta (circa 800 MB). Se la sessione è nuova: `pip install open_clip_torch timm`, ricarica `reg_screen.py` e `reg_compare.py`.
+
+### 9g. Danno collaterale di SigLIP-B16 con il set del blocco 6 (k=20)
+Serve la cartella `reg_sig6_seed0` (set causal-k k=20, blocchi 4 e 5, soglia 38.0 sul blocco 6; `reg_collateral.py` legge il blocco di rilevamento dal JSON). Stesso protocollo del collateral di SigLIP con k=15 (`reg_collateral_siglip120`), per il confronto.
+```
+!rm -f reg_screen*.py reg_collateral*.py
+from google.colab import files; files.upload()   # reg_screen.py e reg_collateral.py aggiornati
+!pip -q install open_clip_torch timm
+!python reg_collateral.py --smoke-test
+!python reg_collateral.py --models siglip-B16 --screen-dir reg_sig6_seed0 --out-dir reg_collateral_siglip_b6
+!zip -qr collateral_siglip_b6.zip reg_collateral_siglip_b6
+files.download('collateral_siglip_b6.zip')
+```
+Prima di rilanciare, ricarica la cartella `reg_sig6_seed0` in Colab (zip e `!unzip -q`) se la sessione è nuova.
+
+### 9h. Regola unica di scelta del blocco: rilevamento sul blocco con rapporto massimo (`detect_scan`)
+Blocco = massimo rapporto mediano tra i blocchi segnalati (`detect_scan_table.md`): OpenCLIP-B16 → 6, OpenCLIP-L14 → 10, DINOv2-B14 → 8, EVA02-L14 → 22 (caso marginale, solo seed 0). Per ogni modello: seed 0, altre immagini Imagenette (`--data-seed 1`) e Pets, con trasferimento del set dal seed 0. `--detect-layer` vale per tutta la run, quindi una riga per modello.
+```
+!rm -f reg_screen*.py reg_compare*.py
+from google.colab import files; files.upload()   # reg_screen.py e reg_compare.py
+!pip -q install open_clip_torch timm
+!python reg_screen.py --smoke-test
+
+!python reg_screen.py --models openclip-B16 --detect-layer 6 --out-dir reg_blk_ob16_seed0
+!python reg_screen.py --models openclip-B16 --detect-layer 6 --data-seed 1 --seed 1 --out-dir reg_blk_ob16_seed1 --transfer-from reg_blk_ob16_seed0
+!python reg_screen.py --models openclip-B16 --detect-layer 6 --dataset pets --out-dir reg_blk_ob16_pets --transfer-from reg_blk_ob16_seed0
+
+!python reg_screen.py --models dinov2-B14 --detect-layer 8 --out-dir reg_blk_db14_seed0
+!python reg_screen.py --models dinov2-B14 --detect-layer 8 --data-seed 1 --seed 1 --out-dir reg_blk_db14_seed1 --transfer-from reg_blk_db14_seed0
+!python reg_screen.py --models dinov2-B14 --detect-layer 8 --dataset pets --out-dir reg_blk_db14_pets --transfer-from reg_blk_db14_seed0
+
+!python reg_screen.py --models openclip-L14 --detect-layer 10 --out-dir reg_blk_ol14_seed0
+!python reg_screen.py --models openclip-L14 --detect-layer 10 --data-seed 1 --seed 1 --out-dir reg_blk_ol14_seed1 --transfer-from reg_blk_ol14_seed0
+!python reg_screen.py --models openclip-L14 --detect-layer 10 --dataset pets --out-dir reg_blk_ol14_pets --transfer-from reg_blk_ol14_seed0
+
+!python reg_screen.py --models eva02clip-L14 --detect-layer 22 --out-dir reg_blk_eva_seed0
+
+!python reg_compare.py reg_blk_ob16_seed0 reg_blk_ob16_seed1 --out compare_blk_ob16_seed1.md
+!python reg_compare.py reg_blk_ob16_seed0 reg_blk_ob16_pets --out compare_blk_ob16_pets.md
+!python reg_compare.py reg_blk_db14_seed0 reg_blk_db14_seed1 --out compare_blk_db14_seed1.md
+!python reg_compare.py reg_blk_db14_seed0 reg_blk_db14_pets --out compare_blk_db14_pets.md
+!python reg_compare.py reg_blk_ol14_seed0 reg_blk_ol14_seed1 --out compare_blk_ol14_seed1.md
+!python reg_compare.py reg_blk_ol14_seed0 reg_blk_ol14_pets --out compare_blk_ol14_pets.md
+!zip -qr blk.zip reg_blk_* compare_blk_*.md
+files.download('blk.zip')
+```
+Ordine pensato per salvare prima i modelli piccoli: se la sessione cade a metà, scarica quello che c'è con lo `zip` (le cartelle già complete restano). Il passo Pets scarica le immagini la prima volta (circa 800 MB).
+
+### 9i. Collateral sul blocco scelto (OpenCLIP-B/L, DINOv2-B) + DeiT-B16 (blocco 7) su altre immagini e su Pets
+Collateral: serve `reg_blk_seed0_all.zip` (JSON e score dei tre seed 0 di 9h, in una sola cartella). DeiT: la run seed 0 al blocco 7 viene rifatta nella stessa sessione (stessi dati e seed: deve riprodurre k e set di `reg_deit_det7`), poi seed 1 e Pets con trasferimento.
+```
+!rm -f reg_screen*.py reg_collateral*.py reg_compare*.py
+from google.colab import files; files.upload()   # reg_screen.py, reg_collateral.py, reg_compare.py, reg_blk_seed0_all.zip
+!unzip -qo reg_blk_seed0_all.zip
+!pip -q install open_clip_torch timm
+!python reg_collateral.py --smoke-test
+!python reg_collateral.py --models openclip-B16,dinov2-B14,openclip-L14 --screen-dir reg_blk_seed0_all --out-dir reg_collateral_blk
+!zip -qr collateral_blk.zip reg_collateral_blk
+files.download('collateral_blk.zip')
+
+!python reg_screen.py --models deit-B16 --detect-layer 7 --out-dir reg_deit7_seed0
+!python reg_screen.py --models deit-B16 --detect-layer 7 --data-seed 1 --seed 1 --out-dir reg_deit7_seed1 --transfer-from reg_deit7_seed0
+!python reg_screen.py --models deit-B16 --detect-layer 7 --dataset pets --out-dir reg_deit7_pets --transfer-from reg_deit7_seed0
+!python reg_compare.py reg_deit7_seed0 reg_deit7_seed1 --out compare_deit7_seed1.md
+!python reg_compare.py reg_deit7_seed0 reg_deit7_pets --out compare_deit7_pets.md
+!zip -qr deit7_robust.zip reg_deit7_seed0 reg_deit7_seed1 reg_deit7_pets compare_deit7_seed1.md compare_deit7_pets.md
+files.download('deit7_robust.zip')
+```
+Il collateral esegue una valutazione per modello (zero-shot per OpenCLIP, k-NN per DINOv2); il download del primo zip avviene prima di DeiT, così non si perde se la sessione cade.
+
+### 9j. Collateral di DeiT-B16 (blocco 7) su più sottoinsiemi di valutazione e con il set di Pets
+`reg_collateral.py` ora ha `--eval-seed` (sottoinsieme di 1000 immagini di valutazione e di k-NN train; 0 = quello di tutte le run precedenti). Si usano le cartelle di screening `reg_deit7_seed0` (set seed 0 = seed 1) e `reg_deit7_pets` (set che differisce di 9 neuroni su 50), con 3 sottoinsiemi di valutazione. Serve caricare `reg_deit7_screen.zip` (JSON e score delle due cartelle).
+```
+!rm -f reg_screen*.py reg_collateral*.py
+from google.colab import files; files.upload()   # reg_screen.py, reg_collateral.py (nuovo), reg_deit7_screen.zip
+!unzip -qo reg_deit7_screen.zip
+!pip -q install open_clip_torch timm
+!python reg_collateral.py --smoke-test
+!python reg_collateral.py --models deit-B16 --screen-dir reg_deit7_seed0 --eval-seed 0 --out-dir reg_coll_deit_s0_e0
+!python reg_collateral.py --models deit-B16 --screen-dir reg_deit7_seed0 --eval-seed 1 --out-dir reg_coll_deit_s0_e1
+!python reg_collateral.py --models deit-B16 --screen-dir reg_deit7_seed0 --eval-seed 2 --out-dir reg_coll_deit_s0_e2
+!python reg_collateral.py --models deit-B16 --screen-dir reg_deit7_pets --eval-seed 0 --out-dir reg_coll_deit_pets_e0
+!python reg_collateral.py --models deit-B16 --screen-dir reg_deit7_pets --eval-seed 1 --out-dir reg_coll_deit_pets_e1
+!zip -qr collateral_deit_seeds.zip reg_coll_deit_*
+files.download('collateral_deit_seeds.zip')
+```
+La prima riga (`s0_e0`) deve riprodurre `reg_collateral_deit` (stesso set, stesse immagini): controllo di coerenza.
+
+### 9k. Compito su patch: segmentazione zero-shot dall'attenzione del CLS e probe lineare sulle patch (`reg_dense.py`)
+Tre script nella stessa cartella: `reg_screen.py`, `reg_collateral.py` (aggiornato: registra anche le feature delle patch) e `reg_dense.py`. Dati: Oxford-IIIT Pet (test) con maschere (trimap), 400 immagini per il probe e 1000 per la valutazione; condizioni: baseline, zero_token, set dello screening, random_matched. Serve `reg_dense_screens.zip` (JSON e score di OpenCLIP-B/L, DINOv2-B al blocco scelto, DeiT al blocco 7, DINOv2-L con `--detect-layer -2`).
+```
+!rm -f reg_screen*.py reg_collateral*.py reg_dense*.py
+from google.colab import files; files.upload()   # reg_screen.py, reg_collateral.py, reg_dense.py, reg_dense_screens.zip
+!unzip -qo reg_dense_screens.zip
+!pip -q install open_clip_torch timm scikit-learn
+!python reg_dense.py --smoke-test
+!python reg_dense.py --models openclip-B16,dinov2-B14,openclip-L14 --screen-dir reg_blk_seed0_all --out-dir reg_dense_out
+!python reg_dense.py --models deit-B16 --screen-dir reg_deit7_seed0 --out-dir reg_dense_out
+!zip -qr dense1.zip reg_dense_out
+files.download('dense1.zip')
+!python reg_dense.py --models dinov2-L14 --screen-dir reg_dinov2L_det2 --out-dir reg_dense_out
+!zip -qr dense_all.zip reg_dense_out
+files.download('dense_all.zip')
+```
+Prima del giro lungo guarda le righe `[modello] baseline ... probe mIoU ... zero-shot mIoU ...`: devono stampare numeri plausibili (mIoU tra 0.3 e 0.9). `dense1.zip` si scarica prima di DINOv2-L, il modello più lento. Se il download di Pets fallisce (server di Oxford), rilancia dopo qualche minuto.
+
+### 9l. Compito su patch: secondo sottoinsieme di immagini (`--data-seed 1`) + norma residua + soglie di binarizzazione alternative
+`reg_dense.py` ora salva anche: mIoU zero-shot con soglia di Otsu per immagine e con il 30% di pixel più alti (oltre alla media), e per ogni condizione la norma dei token dopo l'intervento (massimo, massimo/mediana) e la massa di attenzione del CLS sulle 3 patch a norma più alta (uniforme = 3/P). Stessa sessione di 9k: se le cartelle `reg_blk_seed0_all`, `reg_deit7_seed0`, `reg_dinov2L_det2` ci sono ancora (`!ls`), basta caricare `reg_dense.py` nuovo; altrimenti ricarica anche `reg_screen.py`, `reg_collateral.py` e `reg_dense_screens.zip` e rifai `unzip`.
+```
+!rm -f reg_dense*.py
+from google.colab import files; files.upload()   # reg_dense.py (nuovo)
+!pip -q install open_clip_torch timm scikit-learn
+!python reg_dense.py --smoke-test
+# cella A: secondo sottoinsieme (immagini diverse), 4 modelli
+!python reg_dense.py --models openclip-B16,dinov2-B14,openclip-L14 --screen-dir reg_blk_seed0_all --data-seed 1 --out-dir reg_dense_s1
+!python reg_dense.py --models deit-B16 --screen-dir reg_deit7_seed0 --data-seed 1 --out-dir reg_dense_s1
+!zip -qr dense_s1_a.zip reg_dense_s1
+```
+Poi scarica `dense_s1_a.zip` dal pannello file (clic destro, Download). Cella B:
+```
+!python reg_dense.py --models dinov2-L14 --screen-dir reg_dinov2L_det2 --data-seed 1 --out-dir reg_dense_s1
+!zip -qr dense_s1_all.zip reg_dense_s1
+```
+e scarica `dense_s1_all.zip`. Cella C (facoltativa, circa 35 minuti): stesse immagini di 9k (`--data-seed 0`) con le nuove metriche, per confrontare norma residua e soglie alternative sullo stesso sottoinsieme:
+```
+!python reg_dense.py --models openclip-B16,dinov2-B14,openclip-L14 --screen-dir reg_blk_seed0_all --out-dir reg_dense_s0
+!python reg_dense.py --models deit-B16 --screen-dir reg_deit7_seed0 --out-dir reg_dense_s0
+!python reg_dense.py --models dinov2-L14 --screen-dir reg_dinov2L_det2 --out-dir reg_dense_s0
+!zip -qr dense_s0_new.zip reg_dense_s0
+```
+Il sottoinsieme seed 1 si sovrappone in parte a quello seed 0 (1400 immagini su 3669, estrazioni indipendenti): è una verifica di stabilità, non un test su dati disgiunti.
+
+### 9m. Insiemi di neuroni degli autori con il nostro test causale e il compito denso
+Dal loro codice (verificato): `highest_layer` e' inclusivo e 0-based; OpenCLIP-B/16 usa rilevamento all'ultimo blocco, soglia 30, `highest_layer` 5, `top_k` 10 (nel notebook con filtro di sparsita'); DINOv2-L usa il penultimo blocco, soglia 150, `highest_layer` 17, `top_k` 50, e il repo contiene l'insieme rilasciato (45 neuroni, blocchi 12-17). Insiemi valutati: OpenCLIP-B ricostruiti con cap 5 (e cap 6 come diagnostica), con e senza `--sparsity-filter`, e il nostro set del blocco 6; DINOv2-L il set rilasciato, la ricostruzione con cap 17 e il nostro causal-k. Servono `reg_screen.py` (aggiornato: opzione `--sparsity-filter`), `reg_dense.py`, `reg_collateral.py` (riconosce i set `authors_*` e `ours_*`), `make_authors_sets.py` e `authors_inputs.zip`.
+```
+!rm -f reg_screen*.py reg_collateral*.py reg_dense*.py make_authors_sets.py
+from google.colab import files; files.upload()   # reg_screen.py, reg_collateral.py, reg_dense.py, make_authors_sets.py, authors_inputs.zip
+!unzip -qo authors_inputs.zip
+!pip -q install open_clip_torch timm scikit-learn
+# 1) OpenCLIP-B con il protocollo degli autori (soglia 30, ultimo blocco), senza e con filtro di sparsita' (circa 2 minuti ciascuna)
+!python reg_screen.py --models openclip-B16 --detect-layer -1 --thr 30 --out-dir reg_auth_ob16 --overwrite
+!python reg_screen.py --models openclip-B16 --detect-layer -1 --thr 30 --sparsity-filter --out-dir reg_auth_ob16_sp --overwrite
+# 2) costruzione degli insiemi (solo CPU)
+!python make_authors_sets.py --src-dir reg_auth_ob16 --key openclip-B16 --H 5 --k 10 --out-dir reg_auth_sets --extra reg_blk_ob16_seed0/openclip-B16.json:causal_k:ours_blk6_causal_k
+!python make_authors_sets.py --src-dir reg_auth_ob16_sp --key openclip-B16 --H 5 --k 10 --out-dir reg_auth_sets --tag _sp
+!python make_authors_sets.py --src-dir reg_dinov2L_det2_thr150 --key dinov2-L14 --H 17 --k 50 --deltas 0 --out-dir reg_auth_sets --explicit-json authors_dinov2L_released.json --extra reg_dinov2L_det2/dinov2-L14.json:causal_k:ours_auto_causal_k
+# 3) test causale su 100 immagini held-out, due sottoinsiemi di immagini (le righe "transfer of the sets" mostrano il successo di ogni insieme)
+for s in [0, 1]:
+    !python reg_screen.py --models openclip-B16 --detect-layer -1 --thr 30 --scan-only --transfer-from reg_auth_sets --data-seed {s} --out-dir reg_auth_eval_ob16_s{s} --overwrite
+    !python reg_screen.py --models dinov2-L14 --detect-layer -2 --thr 150 --scan-only --transfer-from reg_auth_sets --data-seed {s} --out-dir reg_auth_eval_dl_s{s} --overwrite
+!zip -qr auth_causal.zip reg_auth_sets reg_auth_ob16 reg_auth_ob16_sp reg_auth_eval_*
+files.download('auth_causal.zip')
+```
+Se il `for` con `!` non funziona nella cella, scrivi le quattro righe una per una. Poi il compito denso (DINOv2-L e' la parte lenta, circa 20 minuti con 4 insiemi in piu'):
+```
+!python reg_dense.py --models openclip-B16 --screen-dir reg_auth_sets --out-dir reg_auth_dense
+!python reg_dense.py --models dinov2-L14 --screen-dir reg_auth_sets --out-dir reg_auth_dense
+!zip -qr auth_dense.zip reg_auth_dense
+```
+Scarica `auth_dense.zip` dal pannello file (clic destro, Download). Facoltativo: danno collaterale degli stessi insiemi, `!python reg_collateral.py --models openclip-B16,dinov2-L14 --screen-dir reg_auth_sets --out-dir reg_auth_coll`.
+
 ## Cosa significano i risultati (da leggere in breve)
 - `status = no_outliers`: il modello **non ha** token a norma alta (non è un errore, è un risultato).
 - `status = ok`: sono stati trovati outlier; `k` è il numero di neuroni selezionati, `succ_*` è la frazione di immagini in cui spostare quei neuroni sposta l'outlier (1.00 = sempre).
