@@ -1,0 +1,9 @@
+{
+ "model": "dino-B16",
+ "status": "no_outliers",
+ "scan": {
+  "n_blocks": 12,
+  "flagged": [],
+  "max_ashman_d": 2.9099790974071706
+ }
+}

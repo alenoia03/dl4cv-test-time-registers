@@ -15,7 +15,7 @@ We have **not** verified that the work is novel (related work: RegToken, YARD, R
 ## What we did
 1. **Detection.** Otsu split of the log patch norms (median ratio >= 1.5 and Ashman D >= 4) plus a valley rule. The rule is applied to the output of
    *every* block (`detect_scan`): the outliers are born in a middle block and are often diluted at the last one, so the detection block is a
-   parameter (`--detect-layer`). Models without outliers on any block are reported as `no_outliers` (DINOv2-S, EVA02-CLIP-B, MAE).
+   parameter (`--detect-layer`). Models without outliers on any block are reported as `no_outliers` (DINOv2-S, EVA02-CLIP-B, MAE; in the extension below also DINO-B/16 and DeiT-III-L).
 2. **Neuron selection ("causal-k").** Smallest k whose shift moves the outlier on >= 95% of 50 calibration images, then checked on 100 held-out images
    (success = shifted patch norm > threshold and all other patches < threshold, Wilson 95% intervals). Baselines: rules r = 0.5 / 0.25,
    data-driven top-10 (paper's Algorithm 1), weights-only scores, random neurons in the same layers.
@@ -25,7 +25,15 @@ We have **not** verified that the work is novel (related work: RegToken, YARD, R
    block (mIoU, mAP, three binarisation thresholds) and a linear probe on patch tokens; residual-norm statistics.
 5. **Comparison with the authors' configuration.** We read their code (`highest_layer` is inclusive and 0-based, global top-k of the mean |activation| on
    outlier patches), rebuilt their sets from our scores (`make_authors_sets.py`) and evaluated them, together with the 45-neuron DINOv2-L set released
-   in their repo, with our causal test, the patch task and the collateral check.
+   in their repo, with our causal test, the patch task and the collateral check. The 10-neuron OpenCLIP-B/16 set released on Hugging Face was read from
+   the weights file (`extract_released_neurons.py`) and evaluated in the same way.
+6. **Threshold sweep.** The outlier threshold mean + K sigma (K = 2, 3, 4; K = 3 is the A.4 rule of Jiang et al.) instead of ours, on OpenCLIP-B, DINOv2-B,
+   DeiT-B and SigLIP-B (`reg_ksweep.py`): size, nesting and causal success of the neuron sets at each threshold.
+7. **Trained registers.** DINOv2 B/14 and L/14 with 4 *trained* registers (timm `reg4`) against the same models with a test-time register, on the Pets
+   patch task (`reg_dense_trained.py`).
+8. **More models and outlier score against gain.** Seven further models (DeiT-S, DeiT-III-B/L, DINO-B/16, ViT-B augreg, CLIP OpenAI B/16 and L/14) screened with the
+   same pipeline and the same Pets subset (`reg_ext.py`); then the relation between the outlier score and the gain of the register, between models and
+   between neuron sets of the same model (`outlier_vs_gain.py`).
 
 ## Main findings (see `results/notes/final_table.md` for the full table with intervals)
 - Seven of ten ViTs show outliers on some block (OpenCLIP B/L, SigLIP-B, DINOv2-B/L, DeiT-B, EVA02-CLIP-L; the last is marginal). Detection at the last block
@@ -40,13 +48,28 @@ We have **not** verified that the work is novel (related work: RegToken, YARD, R
 - DINOv2-L: our 10 neurons (all in block 17) are contained in the authors' released set (45 neurons, blocks 12-17) and match it on causal success, patch task
   and collateral. OpenCLIP-B: the authors' top-10 (blocks 3-5) and our 5 neurons (block 6) have equal causal success with the automatic threshold.
 
+- Threshold sweep (K = 2, 3, 4; 4 models): the neuron sets found with mean + K sigma are nested across K and contained in ours, and pass the causal criterion
+  only at their own threshold (at our threshold 0.00-0.03 on OpenCLIP-B and DINOv2-B; exceptions: SigLIP at 2-3 sigma, DeiT at 2 sigma). The functional effect of
+  these sets was not tested (`results/notes/ksweep_results.md`).
+- Released OpenCLIP-B/16 set (10 neurons, blocks 3-5): identical to the top-10 of our scores in layers <= 5 (10/10), no neuron in common with our causal-k
+  (5 neurons, block 6); with the automatic threshold both pass the causal test (0.99 and 1.00), with the authors' threshold 30 the success is 0.40 and 0.59
+  (`results/notes/authors_released_ob16.md`).
+- Trained registers (Pets, zero-shot, Delta mIoU against the same DINOv2 without registers): DINOv2-B test-time top-10 +0.193, causal-k +0.134, trained registers +0.197;
+  DINOv2-L test-time causal-k +0.157, released set +0.156, trained registers +0.144. These are different networks and 224 px (the reg4 models were trained at 518)
+  (`results/notes/trained_registers_results.md`).
+- Outlier score against gain (9 models with outliers and a recomputable CLS attention): inside a model, sets with less residual outlier norm gain more in 8
+  of 9 models; between models the relation is not robust (Spearman +0.72 for the baseline attention mass against Delta mIoU with 9 models, +0.25 with DeiT-III-B included;
+  DeiT-III-B was excluded after seeing the data because its causal-k does not reach the 0.95 criterion) (`results/notes/outlier_vs_gain.md`).
+
 ## Layout
 ```
 src/        reg_screen.py (screening), reg_collateral.py (collateral damage), reg_dense.py (patch-level task), reg_compare.py (compare two runs),
             make_authors_sets.py (the authors' neuron selection rule), reg_weights_test.py / reg_weights_exp2.py (weights-only scores),
             analysis scripts that rebuild the tables in results/notes from the stored JSON (no GPU): final_table.py, causal_ci.py,
             detect_scan_table.py, detection_sensitivity.py, detection_sensitivity_block.py, authors_comparison.py, authors_sets_results.py,
-            COLAB_GUIDE.md (step by step on Colab, sections 9b-9m for the later runs)
+            reg_ksweep.py / ksweep_run.sh / ksweep_results.py (threshold sweep), extract_released_neurons.py (released OpenCLIP-B set),
+            reg_dense_trained.py (trained registers), reg_ext.py (more models), outlier_vs_gain.py (outlier score against gain),
+            COLAB_GUIDE.md (step by step on Colab, sections 9b-9t for the later runs)
 results/    JSON/CSV/summary per run (+ *_scores.npz with the per-neuron scores) and notes/
 figures/    plots of each run (same sub-folder names as results/)
 ```
@@ -63,8 +86,12 @@ figures/    plots of each run (same sub-folder names as results/)
 | `dense_pets`, `dense_pets_seed1` | patch-level task on two image subsets of Oxford Pets |
 | `authors_sets` | the authors' neuron sets (rebuilt top-k and released DINOv2-L set) in the causal test, patch task and collateral check; `ob16*` = OpenCLIP-B screening with their protocol |
 | `eva02_hook_ablation` | EVA02-L: hook at the MLP LayerNorm input (legacy, the intervention fails) vs at the output-projection input |
+| `ksweep` | threshold mean + K sigma (K = 2, 4; K = 3 is `a4_causal`): `reg_ks<K>_<model>` selection runs, `reg_ksx<K>_<model>` the K-sigma sets at our threshold |
+| `authors_sets/rel_*` | the released OpenCLIP-B/16 set in the causal test (`thr30`, `last` = automatic threshold at the last block, `blk6`), two image subsets (`_s0`, `_s1`); the set itself is `authors_sets/authors_openclipB_released.json` |
+| `trained_registers` | DINOv2 with trained registers against test-time registers (`trained_{B,L}.json`, per-image arrays `per_image_{B,L}.npz`, `summary.md`, attention figures) |
+| `more_models` | seven further models: `scan_*` (rule on every block), `screen_*` (screening at the chosen block), `dense/` (Pets patch task; `noout_*` = no outliers) |
 | `comparisons` | `reg_compare.py` tables |
-| `notes` | written summaries: `final_table.md` (one table per model), `robustness_pets.md`, `collateral_results.md`, `dense_results.md`, `authors_comparison.md`, `authors_sets_results.md`, `detect_scan_table.md`, `detection_sensitivity*.md`, `causal_ci.md` |
+| `notes` | written summaries: `final_table.md` (one table per model), `robustness_pets.md`, `collateral_results.md`, `dense_results.md`, `ksweep_results.md`, `authors_released_ob16.md`, `trained_registers_results.md`, `outlier_vs_gain.md`, `authors_comparison.md`, `authors_sets_results.md`, `detect_scan_table.md`, `detection_sensitivity*.md`, `causal_ci.md` |
 
 ## Reproduce (Colab T4 or any CUDA GPU)
 ```
@@ -83,6 +110,7 @@ python make_authors_sets.py --src-dir reg_dinov2L_det2_thr150 --key dinov2-L14 -
 python final_table.py <folder with the reg_* run folders> --out final_table.md    # rebuilds the table from the stored JSON, no GPU
 ```
 The scripts import each other (`reg_collateral.py` and `reg_dense.py` import `reg_screen.py`): keep them in one folder.
+Versions: the library versions of the Colab runs were not logged. Smoke tests: `open_clip_torch` 3.3.0 and 4.2.1, `timm` 1.0.30. The CLS-attention recomputation in `reg_collateral.py` supports both open_clip 3.x and 4.x (checked against `nn.MultiheadAttention` on random weights); with 4.x and the version of the file before 10 Nov, OpenCLIP zero-shot attention columns came out empty.
 The exact command lines of every run are in `src/COLAB_GUIDE.md`. Datasets are downloaded at run time (Imagenette 320px; Oxford-IIIT Pet, with a Hugging Face
 mirror as fallback). The analysis scripts read the run folders by their original names (`reg_*`), which differ from the `results/` sub-folder names above;
 copy or rename accordingly.
@@ -94,6 +122,9 @@ copy or rename accordingly.
 - EVA02-CLIP-L and SigLIP-B have weak outlier/bulk separation (median-norm ratio about 1.2 and 1.4): their threshold, and therefore k, is sensitive.
   The detection rule has a narrow margin for EVA02-CLIP-L (see `results/notes/detection_sensitivity_block.md`).
 - SigLIP and EVA02 are excluded from the patch task (no recomputable CLS attention in our code).
-- The authors' OpenCLIP sets are rebuilt from our scores, not their released set (on HuggingFace); our DINOv2-L zero-shot gain is much larger than the paper's
+- The patch task and the collateral check of the authors' OpenCLIP-B set were run on the rebuilt set, which is identical to the released one (checked: 10/10 neurons); our DINOv2-L zero-shot gain is much larger than the paper's
   and we have not established why (different protocol, dataset and metric).
+- The `reg_dense_s1` results contain residual-norm fields written by a version of `reg_dense.py` that was not saved; `reg_ext.py` computes them with the same definition (see `src/COLAB_GUIDE.md` 9t).
+- Outlier score against gain: 9-10 models, one image subset (data-seed 1), one calibration seed, no correction for multiple comparisons; the inclusion criterion (causal-k success >= 0.95) was fixed after seeing DeiT-III-B.
+- The trained-register comparison uses different networks and a resolution (224 px) below the one they were trained at (518 px).
 - Novelty not verified.

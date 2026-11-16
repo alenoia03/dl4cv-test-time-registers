@@ -1,0 +1,9 @@
+{
+ "model": "deit3-L16",
+ "status": "no_outliers",
+ "scan": {
+  "n_blocks": 24,
+  "flagged": [],
+  "max_ashman_d": 3.816553532367913
+ }
+}

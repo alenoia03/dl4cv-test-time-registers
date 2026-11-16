@@ -1,0 +1,2 @@
+model,status,prefix_tokens,detect_method,median_ratio,ashman_d,valley_prom,thr,outlier_patch_pct,sat_layer,n_layers,k,k_rule05,sel_layers,succ_causal_k,succ_rule05,succ_rule025,succ_top10,succ_weights10,succ_random10,best_weight_score,auroc_top10
+augreg-B16,ok,1,otsu,7.966260934644947,10.075430985152098,57.46153846153846,34.69031612475779,2.0739795918367347,6,12,20,8,"3,4,5,6",1.0,0.0,0.97,0.0,0.0,0.0,fused,0.9999395180050247

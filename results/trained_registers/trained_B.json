@@ -1,0 +1,237 @@
+{
+ "size": "B",
+ "status": "ok",
+ "smoke_test": false,
+ "dataset": "oxford-iiit-pet test (trimaps)",
+ "n_train": 400,
+ "n_eval": 1000,
+ "data_seed": 0,
+ "timm": "1.0.31",
+ "torch": "2.14.1+cu130",
+ "screening_dir": "reg_blk_db14_seed0",
+ "base": {
+  "model": "dinov2-B14",
+  "n_layers": 12,
+  "n_tokens": 257,
+  "n_prefix_tokens": 1,
+  "grid": 16,
+  "img_size": 224,
+  "detect_block": 8,
+  "sets_missing": [],
+  "sets_identical_merged": {
+   "rule_r0.25": "rule_r0.5"
+  },
+  "sets_available": [
+   "causal_k",
+   "rule_r0.5",
+   "data_driven_top10",
+   "random_matched"
+  ],
+  "screen_thr": 47.58675346976817,
+  "seconds": 104.60609269142151
+ },
+ "trained": {
+  "model": "dinov2-B14-reg",
+  "n_layers": 12,
+  "n_tokens": 261,
+  "n_prefix_tokens": 5,
+  "grid": 16,
+  "img_size": 224,
+  "detect_block": 8,
+  "seconds": 41.63167214393616
+ },
+ "conditions": [
+  {
+   "model": "dinov2-B14",
+   "condition": "baseline",
+   "k": 0,
+   "probe_miou": 0.9656544226970027,
+   "zs_miou": 0.5349763587005285,
+   "zs_ap": 0.7185166157677442,
+   "diag": {
+    "max_over_median": 56.757125668497295,
+    "attn_mass_top3": 0.33336350321769714,
+    "uniform_mass": 0.01171875,
+    "rule_has_outliers": true,
+    "rule_method": "otsu",
+    "rule_median_ratio": 42.1815459773544,
+    "rule_ashman_d": 6.673558117745943,
+    "rule_valley_prominence": 9.216589861751151
+   },
+   "vs_dinov2": {}
+  },
+  {
+   "model": "dinov2-B14 + test-time register",
+   "condition": "causal_k",
+   "k": 5,
+   "probe_miou": 0.9656891828444805,
+   "zs_miou": 0.6688302109443123,
+   "zs_ap": 0.8637248049678575,
+   "diag": {
+    "max_over_median": 1.978230631319217,
+    "attn_mass_top3": 0.03952893614768982,
+    "uniform_mass": 0.01171875,
+    "rule_has_outliers": false,
+    "rule_method": null,
+    "rule_median_ratio": 1.1685942804683458,
+    "rule_ashman_d": 2.0984760001023823,
+    "rule_valley_prominence": 1.1715210355987056
+   },
+   "vs_dinov2": {
+    "probe_miou": {
+     "diff": 3.476014747788303e-05,
+     "ci95": [
+      -0.0006484617818295075,
+      0.0006652846322396061
+     ]
+    },
+    "zs_miou": {
+     "diff": 0.13385385224378377,
+     "ci95": [
+      0.12933886192032804,
+      0.13882936054095796
+     ]
+    },
+    "zs_ap": {
+     "diff": 0.14520818920011336,
+     "ci95": [
+      0.13934224638309142,
+      0.15066424118409494
+     ]
+    }
+   }
+  },
+  {
+   "model": "dinov2-B14 + test-time register",
+   "condition": "data_driven_top10",
+   "k": 10,
+   "probe_miou": 0.9655437423362334,
+   "zs_miou": 0.72787278896366,
+   "zs_ap": 0.9493531661064457,
+   "diag": {
+    "max_over_median": 1.3224672318531483,
+    "attn_mass_top3": 0.019675426185131073,
+    "uniform_mass": 0.01171875,
+    "rule_has_outliers": false,
+    "rule_method": null,
+    "rule_median_ratio": 1.1626609687985319,
+    "rule_ashman_d": 2.7624273682857616,
+    "rule_valley_prominence": NaN
+   },
+   "vs_dinov2": {
+    "probe_miou": {
+     "diff": -0.00011068036076922799,
+     "ci95": [
+      -0.0008248346827946484,
+      0.0005899883893492131
+     ]
+    },
+    "zs_miou": {
+     "diff": 0.19289643026313155,
+     "ci95": [
+      0.18749543315677838,
+      0.19905305222225747
+     ]
+    },
+    "zs_ap": {
+     "diff": 0.23083655033870154,
+     "ci95": [
+      0.22499739650781114,
+      0.23621682698682633
+     ]
+    }
+   }
+  },
+  {
+   "model": "dinov2-B14-reg (trained registers)",
+   "condition": "baseline",
+   "k": 0,
+   "probe_miou": 0.9659145764800082,
+   "zs_miou": 0.7315980003108391,
+   "zs_ap": 0.9536495900341818,
+   "diag": {
+    "max_over_median": 1.335037763204106,
+    "attn_mass_top3": 0.019786575809121132,
+    "uniform_mass": 0.01171875,
+    "rule_has_outliers": false,
+    "rule_method": null,
+    "rule_median_ratio": 1.155141784592376,
+    "rule_ashman_d": 2.824552215024927,
+    "rule_valley_prominence": NaN
+   },
+   "vs_dinov2": {
+    "probe_miou": {
+     "diff": 0.00026015378300558333,
+     "ci95": [
+      -0.001671961957129677,
+      0.0021874050728891404
+     ]
+    },
+    "zs_miou": {
+     "diff": 0.19662164161031054,
+     "ci95": [
+      0.1907136667115771,
+      0.2031604982487087
+     ]
+    },
+    "zs_ap": {
+     "diff": 0.23513297426643762,
+     "ci95": [
+      0.2292959590276484,
+      0.2407316264438138
+     ]
+    }
+   }
+  }
+ ],
+ "trained_minus": [
+  {
+   "versus": "dinov2-B14 + test-time register (causal_k)",
+   "probe_miou": {
+    "diff": 0.00022539363552770043,
+    "ci95": [
+     -0.0016449118491738115,
+     0.0021739833897101587
+    ]
+   },
+   "zs_miou": {
+    "diff": 0.0627677893665268,
+    "ci95": [
+     0.05951024830636327,
+     0.06596518046846066
+    ]
+   },
+   "zs_ap": {
+    "diff": 0.08992478506632426,
+    "ci95": [
+     0.08689788546376175,
+     0.09294915447806693
+    ]
+   }
+  },
+  {
+   "versus": "dinov2-B14 + test-time register (data_driven_top10)",
+   "probe_miou": {
+    "diff": 0.0003708341437748114,
+    "ci95": [
+     -0.0015299244142057355,
+     0.002331030595060625
+    ]
+   },
+   "zs_miou": {
+    "diff": 0.0037252113471790034,
+    "ci95": [
+     0.00067494063589769,
+     0.006629051224646437
+    ]
+   },
+   "zs_ap": {
+    "diff": 0.0042964239277360865,
+    "ci95": [
+     0.0021275427566543456,
+     0.006580405834296075
+    ]
+   }
+  }
+ ]
+}
