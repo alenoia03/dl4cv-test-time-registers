@@ -1,6 +1,6 @@
 # dl4cv-test-time-registers
 
-DL4CV project (Bocconi), group "Tango, Kimchi e Pane Carasau" (Alessandro, Gaia, Carlotta).
+DL4CV project (Bocconi), group "Tango, Kimchi e Pane Carasau" (Alessandro Noia, Gaia Melis, Carlotta Bordoni).
 Paper #23: *Vision Transformers Don't Need Trained Registers* (Jiang et al., NeurIPS 2025).
 
 The paper finds MLP **register neurons** that create high-norm outlier patch tokens in pretrained ViTs and shows that, at test time, an
@@ -36,14 +36,12 @@ We have **not** verified that the work is novel (related work: RegToken, YARD, R
    between neuron sets of the same model (`outlier_vs_gain.py`).
 
 ## Main findings (see `results/notes/final_table.md` for the full table with intervals)
-- Seven of ten ViTs show outliers on some block (OpenCLIP B/L, SigLIP-B, DINOv2-B/L, DeiT-B, EVA02-CLIP-L; the last is marginal). Detection at the last block
-  misses DINOv2-L and DeiT and is unstable for SigLIP; at the block with the largest outlier/normal ratio the neuron sets are stable across image
-  subsets and datasets (success 0.95-1.00).
+- - On 17 pretrained ViTs, outliers are detected in 12 and the causal test is passed in 11 (success 0.96-1.00 with k from 5 to 50); random neurons in the same layers succeed on 0.00 in all 12 models with outliers. DeiT-III-B is flagged but not valid (success 0.24 at k=100); five models show no outlier on any block. Detection at the last block misses DINOv2-L and DeiT and is unstable for SigLIP; at the block with the largest outlier/normal ratio the neuron sets are stable across image subsets and datasets (success 0.95-1.00).
 - The size k depends on the detection block and threshold (OpenCLIP-B 5, DINOv2-B 5, OpenCLIP-L 10, DINOv2-L 10, SigLIP 20, DeiT 50, EVA02-L 20 on 11 layers).
-  The fixed rule r = 0.5 fails on most models tested.
+  The fixed rule r = 0.5 has causal success <= 0.03 on the 8 models where it was computed (results/notes/verifica_json_26nov.md); r = 0.25 ranges from 0.03 to 1.00 over 7 models.
 - Collateral damage with the causal-k sets is small: accuracy changes have intervals containing 0 (SigLIP's upper limit is at 0.000), cosine drift 0.96-0.995;
   weights-only sets cost more.
-- With the register, zero-shot attention segmentation improves on all five models tested (delta mIoU +0.013 ... +0.157, intervals far from 0); the linear probe
+- With the register, zero-shot attention segmentation improves on all nine models where it can be computed (+0.013 ... +0.157 mIoU; the extra token alone: -0.002 ... +0.004 on the four added models)"; the linear probe
   is at the ceiling. The size of the gain depends strongly on the binarisation threshold; the sign does not.
 - DINOv2-L: our 10 neurons (all in block 17) are contained in the authors' released set (45 neurons, blocks 12-17) and match it on causal success, patch task
   and collateral. OpenCLIP-B: the authors' top-10 (blocks 3-5) and our 5 neurons (block 6) have equal causal success with the automatic threshold.
