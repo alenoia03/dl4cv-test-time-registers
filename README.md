@@ -38,7 +38,7 @@ We have **not** verified that the work is novel (related work: RegToken, YARD, R
 ## Main findings (see `results/notes/final_table.md` for the full table with intervals)
 - - On 17 pretrained ViTs, outliers are detected in 12 and the causal test is passed in 11 (success 0.96-1.00 with k from 5 to 50); random neurons in the same layers succeed on 0.00 in all 12 models with outliers. DeiT-III-B is flagged but not valid (success 0.24 at k=100); five models show no outlier on any block. Detection at the last block misses DINOv2-L and DeiT and is unstable for SigLIP; at the block with the largest outlier/normal ratio the neuron sets are stable across image subsets and datasets (success 0.95-1.00).
 - The size k depends on the detection block and threshold (OpenCLIP-B 5, DINOv2-B 5, OpenCLIP-L 10, DINOv2-L 10, SigLIP 20, DeiT 50, EVA02-L 20 on 11 layers).
-  The fixed rule r = 0.5 has causal success <= 0.03 on the 8 models where it was computed (results/notes/verifica_json_26nov.md); r = 0.25 ranges from 0.03 to 1.00 over 7 models.
+  The fixed rule r = 0.5 has causal success <= 0.09 on all 12 models with outliers; r = 0.25 ranges from 0.00 to 1.00 over the 11 valid ones.
 - Collateral damage with the causal-k sets is small: accuracy changes have intervals containing 0 (SigLIP's upper limit is at 0.000), cosine drift 0.96-0.995;
   weights-only sets cost more.
 - With the register, zero-shot attention segmentation improves on all nine models where it can be computed (+0.013 ... +0.157 mIoU; the extra token alone: -0.002 ... +0.004 on the four added models)"; the linear probe
@@ -70,6 +70,9 @@ src/        reg_screen.py (screening), reg_collateral.py (collateral damage), re
             COLAB_GUIDE.md (step by step on Colab, sections 9b-9t for the later runs)
 results/    JSON/CSV/summary per run (+ *_scores.npz with the per-neuron scores) and notes/
 figures/    plots of each run (same sub-folder names as results/)
+report/     LaTeX sources and PDF of the report (CVPR 2026 template)
+src/report_tables.py rebuilds Tables 1 and 2 of the report from the stored JSON (no GPU)
+src/make_report_figs.py rebuilds the three figures of the report
 ```
 
 | results/ sub-folder | what it is |
