@@ -1,0 +1,114 @@
+\section{Experiments and Results}
+\label{sec:exp}
+\begin{table*}[t]\centering\footnotesize
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{@{}lcccccccccc@{}}
+\toprule
+Model & Block & Ratio / $D$ & $k$ & Causal success & $\Delta$mIoU & $\Delta$mAP & $\Delta$probe & $\Delta$acc & cos \\
+\midrule
+OpenCLIP-B/16 & 6 & 30.6 / 14.6 & 5 & 1.00 & $+0.094$ & $+0.134$ & $+0.003$ & $-0.005$ & 0.961\\
+OpenCLIP-L/14 & 10 & 12.3 / 6.0 & 10 & 0.98 & $+0.013$ & $+0.058$ & $0.000$ & $0.000$ & 0.995\\
+CLIP OpenAI B/16 & 7 & 17.6 / 8.3 & 15 & 1.00 & $+0.133$ & $+0.148$ & $+0.003$ & n.m. & n.m.\\
+CLIP OpenAI L/14 & 12 & 25.0 / 10.4 & 15 & 1.00 & $+0.064$ & $+0.062$ & $0.000$ & n.m. & n.m.\\
+SigLIP-B/16 & 6 & 18.7 / 12.1 & 20 & 1.00 & n.a. & n.a. & n.a. & $-0.011$ & 0.973\\
+EVA02-CLIP-L/14$^\dagger$ & 22 & 1.25 / 2.07 & 20 & 0.96 & n.a. & n.a. & n.a. & $-0.009$ & 0.982\\
+DINOv2-B/14 & 8 & 42.6 / 6.8 & 5 & 1.00 & $+0.133$ & $+0.144$ & $+0.001$ & $0.000$ & 0.988\\
+DINOv2-L/14 & 22 & 11.2 / 23.3 & 10 & 0.98 & $+0.156$ & $+0.121$ & $-0.002$ & $-0.001$ & 0.985\\
+DeiT-B/16 & 7 & 4.7 / 6.3 & 50 & 1.00 & $+0.055$ & $+0.042$ & $-0.001$ & $-0.001$ & 0.980\\
+DeiT-S/16 & 5 & 3.3 / 4.7 & 15 & 1.00 & $+0.056$ & $+0.044$ & $+0.001$ & n.m. & n.m.\\
+augreg ViT-B/16 & 6 & 8.0 / 10.1 & 20 & 1.00 & $+0.062$ & $+0.058$ & $-0.001$ & n.m. & n.m.\\
+\midrule
+DeiT-III-B/16 (not valid) & 10 & 1.94 / 4.01 & 100 & 0.24 & $+0.161$ & $+0.209$ & $+0.022$ & n.m. & n.m.\\
+\bottomrule
+\end{tabular}
+\caption{The 12 models with detected outliers (5 more have none). Block: detection block (0-based). Ratio / $D$: median norm ratio and Ashman's $D$ at that block. Causal success: causal-$k$ set on 100 held-out images (Wilson $95\%$ intervals: $1.00\to[0.96,1.00]$, $0.98\to[0.93,0.99]$, $0.96\to[0.90,0.98]$); random neurons in the same layers reach $0.00$ in all 12 models. $\Delta$ columns: change with the causal-$k$ register; mIoU/mAP/probe on Pets (image subset 1); accuracy ($k$-NN, or zero-shot for CLIP-type models) and mean cosine of final CLS features on 1000 Imagenette images. n.a.: CLS attention not recomputable in our code; n.m.: not measured. $^\dagger$Flagged only by the valley rule. DeiT-III-B is not counted as valid (causal success $<0.95$ at the cap $k{=}100$); its dense values are shown for completeness.}
+\label{tab:main}
+\end{table*}
+
+\subsection{Detection and causal test across 17 ViTs}
+\label{sec:det}
+Our rule flags outliers in 12 of 17 models, and 11 pass the causal test with success $0.96$--$1.00$ using $k$ from $5$ to $50$ (Table~\ref{tab:main}). Random neurons in the same layers never succeed ($0.00$ in all 12 models), so the effect depends on \emph{which} neurons are chosen. The keep-neurons-above-$r\cdot\max$ rule is not reliable: with $r{=}0.5$ its success is at most $0.09$ on all 12 models, and with $r{=}0.25$ it ranges from $0.00$ to $1.00$ over the 11 valid ones, so $k$ has to be chosen per model (Table~\ref{tab:baselines}). A fixed top-10 set is not a safe default either: it succeeds on $0.00$ of the images for DeiT-B and SigLIP-B, whose causal-$k$ are $50$ and $20$.
+The detection block matters: for OpenCLIP-B the outlier/normal ratio peaks at block 6 (Fig.~\ref{fig:norms}), and at the last block our rule finds no outliers in DINOv2-L and DeiT-B, whose outliers appear at intermediate or penultimate blocks.
+Two cases lie at the edge of the rule. DeiT-III-B is flagged ($D{=}4.01$ vs.\ $4.0$) but $20\%$ of its patches exceed the threshold and the causal test reaches only $0.24$ at the cap of $k{=}100$, so we do not count it as valid. DeiT-III-L is not flagged ($D{=}3.82$). For this family the verdict depends on the threshold. EVA02-CLIP-L, flagged only by the valley rule (ratio $1.25$), is the weakest valid case. Five models show no outlier at any block (DINOv2-S, EVA02-CLIP-B, MAE-B, DINO-B/16, DeiT-III-L). The thresholds were fixed before the last seven models were added; on the first ten, the verdicts do not change for $D\in[3.1,5.3]$ and ratio $\in[1.0,3.8]$ (each with the other thresholds at their defaults). The inclusion criterion (success $\ge0.95$) was fixed after seeing DeiT-III-B.
+
+\begin{table}[t]\centering\scriptsize
+\setlength{\tabcolsep}{3.4pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model & causal-$k$ & $r{=}0.5$ & $r{=}0.25$ & top-10 & random\\
+\midrule
+OpenCLIP-B & 1.00 (5) & 0.00 & 1.00 & 1.00 & 0.00\\
+OpenCLIP-L & 0.98 (10) & 0.02 & 0.10 & 0.98 & 0.00\\
+DINOv2-B & 1.00 (5) & 0.03 & 0.03 & 1.00 & 0.00\\
+DINOv2-L & 0.98 (10) & 0.00 & 0.03 & 0.81 & 0.00\\
+DeiT-B & 1.00 (50) & 0.00 & 0.53 & 0.00 & 0.00\\
+SigLIP-B & 1.00 (20) & 0.00 & 0.25 & 0.00 & 0.00\\
+EVA02-CLIP-L & 0.96 (20) & 0.09 & 1.00 & 0.74 & 0.00\\
+DeiT-S & 1.00 (15) & 0.01 & 0.85 & 0.85 & 0.00\\
+augreg ViT-B & 1.00 (20) & 0.00 & 0.97 & 0.00 & 0.00\\
+CLIP OpenAI B & 1.00 (15) & 0.00 & 0.00 & 0.89 & 0.00\\
+CLIP OpenAI L & 1.00 (15) & 0.00 & 0.03 & 0.03 & 0.00\\
+\bottomrule
+\end{tabular}
+\caption{Causal success (100 held-out images) of the causal-$k$ set ($k$ in brackets) against fixed rules with the same scores: keep scores $\ge r\cdot\max$, the top-10, and 10 random neurons in the same layers.}
+\label{tab:baselines}
+\end{table}
+\begin{figure}[t]\centering
+\includegraphics[width=\columnwidth]{fig/fig_norms.pdf}
+\caption{OpenCLIP-B/16. (a) Log patch norms at the last block: a separate high-norm group, automatic threshold shown. (b) Median outlier/normal norm ratio per block; the detection block is the maximum (block 6).}
+\label{fig:norms}
+\end{figure}
+
+\subsection{Comparison with the authors' neuron sets}
+\label{sec:authors}
+\begin{table}[t]\centering\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Model & Set & $k$ & Succ. & $\Delta$mIoU & $\Delta$mAP\\
+\midrule
+OpenCLIP-B & ours (block 6) & 5 & 1.00 & $+0.099$ & $+0.138$\\
+ & authors (blocks 3--5) & 10 & 0.99 & $+0.134$ & $+0.211$\\
+ & ours, top-10 & 10 & 1.00 & $+0.148$ & $+0.230$\\
+DINOv2-L & ours (block 17) & 10 & 0.98 & $+0.157$ & $+0.122$\\
+ & authors (released) & 45 & 1.00 & $+0.156$ & $+0.120$\\
+\bottomrule
+\end{tabular}
+\caption{Our neurons vs.\ the authors' released sets. Success with the automatic threshold (100 held-out images); dense metrics on Pets (image subset 0). With the authors' threshold of $30$ the OpenCLIP-B success is $0.40$ (authors) vs.\ $0.59$ (ours).}
+\label{tab:authors}
+\end{table}
+For OpenCLIP-B, the released set (10 neurons in blocks 3--5, identical to the top-10 of our scores in layers $\le5$) and our causal-$k$ set (5 neurons in block 6) have no neuron in common, yet both move the outlier (Table~\ref{tab:authors}). On segmentation, the authors' set gains more ($+0.134$ vs.\ $+0.099$ mIoU); our top-10 set ($+0.148$) does better than theirs, which suggests that $k$ matters, but we did not test this. For DINOv2-L, our 10 neurons are all inside the authors' 45 and give the same gain ($+0.157$ vs.\ $+0.156$). With the authors' threshold of 30, success is lower for both sets, and the gap disappears with automatic thresholds; we did not test other thresholds.
+
+\subsection{Collateral effect and dense task}
+\label{sec:dense}
+The register changes the final features little: cosine with the original CLS features is $0.96$--$0.995$ and accuracy changes stay within noise (all intervals include or touch $0$; Imagenette has 10 classes, so accuracy is near its ceiling and cosine is the more sensitive measure), measured on 7 models. Zero-shot segmentation from CLS attention improves in all 9 models where it can be computed, by $+0.01$ to $+0.16$ mIoU and $+0.04$ to $+0.15$ mAP (Table~\ref{tab:main}, Fig.~\ref{fig:qual}); the extra token alone changes mIoU by only $-0.002$ to $+0.004$ on the four added models. The linear probe on patches does not change ($|\Delta|\le0.003$): it is already near its ceiling ($0.93$--$0.97$), so the gain is in where attention goes, not in the features. mIoU depends on the binarization (threshold = map mean); mAP does not. For DINOv2-B, the share of CLS attention on the three highest-norm patches drops from $0.333$ to $0.040$ (causal-$k$) and $0.020$ (top-10).
+\begin{figure*}[t]\centering
+\includegraphics[width=0.96\textwidth]{fig/fig_qual.pdf}
+\caption{CLS attention of DINOv2-B/14 on two Pet images. Without register the bright patches are not on the animal; test-time registers (our automatic $k{=}5$, or the top-10 neurons) and trained registers (reg4) move attention onto it. With $k{=}5$ a bright residual patch can remain.}
+\label{fig:qual}
+\end{figure*}
+
+\subsection{Test-time versus trained registers}
+\label{sec:trained}
+\begin{table}[t]\centering\scriptsize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+ & Condition & $\Delta$mIoU (95\% CI) & $\Delta$mAP & $\Delta$probe\\
+\midrule
+B & test-time, causal-$k$ (5) & $+0.134$ (.129,.139) & $+0.145$ & $0.000$\\
+ & test-time, top-10 & $+0.193$ (.187,.199) & $+0.231$ & $0.000$\\
+ & trained registers & $+0.197$ (.191,.203) & $+0.235$ & $0.000$\\
+L & test-time, causal-$k$ (10) & $+0.157$ (.151,.164) & $+0.122$ & $-0.001$\\
+ & test-time, released set (45) & $+0.156$ (.150,.162) & $+0.120$ & $-0.001$\\
+ & trained registers & $+0.144$ (.137,.152) & $+0.106$ & $-0.006$\\
+\bottomrule
+\end{tabular}
+\caption{DINOv2-B and DINOv2-L: gain over the same model without registers on Pets (image subset 0, $224$ px); paired bootstrap intervals.}
+\label{tab:trained}
+\end{table}
+On DINOv2-B the automatic $k$ is below the trained registers ($+0.134$ vs.\ $+0.197$) while the top-10 set is almost on par ($+0.193$); on DINOv2-L the test-time sets are slightly above ($+0.157$, $+0.156$ vs.\ $+0.144$) (Table~\ref{tab:trained}). The comparison does not isolate the effect of registers: the reg4 models are different networks trained from scratch, we evaluate everything at $224$ px while they were trained at $518$, and we use one dataset and one seed. It shows how close a no-training intervention gets to an existing retrained model.
+
+\subsection{Does the amount of outlier predict the gain?}
+\label{sec:gain}
+Within a model, ordering the sets (causal-$k$, $r\cdot\max$ rules, top-10) by residual outlier norm gives exactly the reverse of the order by gain in 8 of 9 models (Spearman $-1$; $3$--$4$ sets per model, so descriptive): less residual outlier, more gain. Across models the picture is not robust. With 9 models the baseline attention mass on the top-3 patches correlates with $\Delta$mIoU (Spearman $+0.72$, $p{=}0.037$), but with DeiT-III-B included (very little outlier, yet $\Delta$mIoU $+0.161$) it falls to $+0.25$. The 9-model result depends on one model, its exclusion was decided after seeing the data, and 6 score--outcome pairs were examined without correction, so we do not present it as a confirmation.

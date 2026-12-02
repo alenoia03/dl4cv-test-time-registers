@@ -1,0 +1,33 @@
+\section{Additional tables and figures}
+\begin{table}[h]\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}l@{\hspace{4pt}}l@{\hspace{4pt}}p{0.42\columnwidth}@{}}
+\toprule
+Model & Outcome & Detail\\
+\midrule
+DINOv2-S/14 & no outliers & max $D$ 2.82 (block 5)\\
+EVA02-CLIP-B/16 & no outliers & max $D$ 2.99 (block 6)\\
+MAE-B/16 & no outliers & max $D$ 2.82 (block 9)\\
+DINO-B/16 & no outliers & max $D$ 2.91, max ratio 1.26\\
+DeiT-III-L/16 & no outliers & max $D$ 3.82 (block 17), max ratio 1.60\\
+DeiT-III-B/16 & flagged, not valid & 20\% of patches above threshold; success 0.24 at $k{=}100$\\
+\bottomrule
+\end{tabular}
+\caption{Models without a valid register result (the other 11 are in Table~\ref{tab:main}).}
+\end{table}
+\begin{figure}[h]\centering
+\includegraphics[width=0.95\columnwidth]{fig/fig_gain.pdf}
+\caption{Zero-shot $\Delta$mIoU of the causal-$k$ register on Pets (image subset 1), 9 models.}
+\end{figure}
+\begin{table}[h]\centering\footnotesize
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Threshold & Default & Range with unchanged verdicts\\
+\midrule
+ratio$_{\min}$ & 1.5 & [1.0, 3.8]\\
+$D_{\min}$ & 4.0 & [3.1, 5.3]\\
+valley prominence & 4.0 & [2.25, 5.25]\\
+\bottomrule
+\end{tabular}
+\caption{Sensitivity of the outlier/no-outlier verdict on the first 10 models; each threshold varied with the other two at their defaults.}
+\end{table}
