@@ -1,0 +1,9 @@
+\begin{abstract}
+Vision Transformers can develop a few high-norm ``outlier'' tokens that attract attention and degrade attention maps.
+Jiang et al.~\cite{jiang2025registers} show that a sparse set of MLP neurons creates them and that shifting their activation onto an extra token (a \emph{test-time register}) mimics trained registers~\cite{darcet2024registers} without retraining; in their released code, however, the outlier threshold, the layers searched and the number of neurons are set by hand for each model.
+We automate these choices and test how far the recipe goes: outliers are detected from the norm distribution, the detection block is chosen per model, and the number of neurons $k$ is the smallest that passes a causal test on held-out images.
+On 17 pretrained ViTs, outliers are detected in 12 and the causal test is passed in 11 (success $0.96$--$1.00$; random neurons: $0.00$).
+On OpenCLIP-B our neurons share none with the authors' released set yet reach the same causal success ($1.00$ vs.\ $0.99$); on DINOv2-L they are a subset of the authors' set and give the same segmentation gain ($+0.157$ vs.\ $+0.156$ mIoU).
+Zero-shot foreground segmentation from CLS attention on Oxford-IIIT Pet improves in all 9 models measured ($\Delta$mIoU $+0.01$ to $+0.16$), and on DINOv2-B a fixed $k{=}10$ is on par with trained registers ($+0.193$ vs.\ $+0.197$).
+Code: \url{https://github.com/alenoia03/dl4cv-test-time-registers}
+\end{abstract}

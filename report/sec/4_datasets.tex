@@ -1,0 +1,5 @@
+\section{Datasets and Models}
+\label{sec:data}
+\textbf{Calibration and causal test.} Imagenette~\cite{imagenette} (10 ImageNet classes): $400$ images to detect outliers and score neurons ($500$ with the $100$ held-out for the models added later), $50$ of them to choose $k$, and $100$ held-out images for the causal test. Collateral effects use $1000$ validation images. Two draws of images (s0, s1) were used for the first models.
+\textbf{Dense task.} Oxford-IIIT Pet~\cite{parkhi2012}, test split, trimap converted to foreground/background: $1400$ images ($400$ for the probe, $1000$ for evaluation) at $224$ px.
+\textbf{Models.} $17$ pretrained ViTs, no training: OpenCLIP B/16 and L/14, CLIP (OpenAI) B/16 and L/14~\cite{radford2021}, SigLIP B/16~\cite{zhai2023}, EVA02-CLIP B/16 and L/14, DINOv2 S/B/L~\cite{oquab2023}, DINO B/16~\cite{caron2021}, MAE B/16~\cite{he2022}, DeiT S/B~\cite{touvron2021}, DeiT~III B/L~\cite{touvron2022}, and an augreg ViT-B/16~\cite{steiner2022} (Table~\ref{tab:main}, Appendix). Trained registers: DINOv2 B and L with four registers (timm \texttt{reg4}).

@@ -1,0 +1,31 @@
+% CVPR 2026 Paper Template (cvpr-org/author-kit, commit 217fe76, Nov 2025). Team: Tango, Kimchi e Pane Carasau. DL4CV project #23.
+% LIMITE: 6 pagine + riferimenti (Project Rules). Appendice solo figure/tabelle extra. Verificare che sia lo stesso template fornito dalla prof.
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage{cvpr}      % versione con nomi. Per la versione anonima: \usepackage[review]{cvpr} (il PDF delle regole non dice nulla sull'anonimato)
+\input{preamble}
+\usepackage{tikz}\usetikzlibrary{positioning}
+\usepackage{booktabs}
+\definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
+\usepackage[pagebackref,breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
+\def\paperID{*****}
+\def\confName{CVPR}
+\def\confYear{2026}
+\newcommand{\tbd}[1]{\textcolor{red}{[TODO: #1]}}
+\title{How Far Do Test-Time Registers Go?\\ An Automatic, Controlled Study Across Vision Transformers} % titolo provvisorio, da discutere
+\author{\begin{tabular}{@{}c@{\hspace{2.2em}}c@{\hspace{2.2em}}c@{}}Alessandro Noia & Gaia Melis & Carlotta Bordoni\end{tabular}\\[3pt]
+Bocconi University\\
+Team ``Tango, Kimchi e Pane Carasau''}
+\begin{document}
+\maketitle
+\input{sec/0_abstract}
+\input{sec/1_intro}
+\input{sec/2_related}
+\input{sec/3_method}
+\input{sec/4_datasets}
+\input{sec/5_experiments}
+\input{sec/6_conclusions}
+{\small \bibliographystyle{ieeenat_fullname} \bibliography{main}}
+\clearpage
+\appendix
+\input{sec/X_appendix}
+\end{document}

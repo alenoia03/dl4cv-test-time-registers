@@ -1,0 +1,16 @@
+\section{Methodology}
+\label{sec:method}
+\textbf{Test-time register.} Let $h\in\mathbb{R}^{4d}$ be the hidden activation of a block's MLP (input of its output projection). Given a set of neurons $\mathcal{S}$, we append one extra token; for each neuron in $\mathcal{S}$ we set its activation on the register to its maximum over the patches and set it to zero on all patches. The network weights are unchanged.
+
+\subsection{Detecting outliers and the detection block}
+For every block we collect the patch norms of the calibration images. On the log-norms we split the sorted values into a bulk and a high-norm class with Otsu's criterion~\cite{otsu1979}, the high class holding between $0.1\%$ and $20\%$ of the patches. The block has outliers if the ratio of the class medians is at least $1.5$ and Ashman's $D=\sqrt{2}\,|\mu_1-\mu_0|/\sqrt{\sigma_0^2+\sigma_1^2}\ge 4.0$~\cite{ashman1994} (a unimodal sample split by Otsu gives $D\approx 2.8$). If this fails, a valley rule looks for a separate second mode in the histogram of log-norms (peak-to-valley ratio $\ge 4$). The outlier threshold is read from the split. The detection block is the flagged block with the largest median ratio (exceptions: DINOv2-L and EVA02-CLIP-L, block 22). Models flagged at no block are reported as having no outliers.
+
+\subsection{Selecting the neurons and $k$}
+Each neuron is scored by the mean absolute activation on the outlier patches (Algorithm~1 of~\cite{jiang2025registers}), searching layers up to the layer where the outlier/normal norm ratio saturates. Neurons are ranked by score. \emph{Causal-$k$} is the smallest $k$ whose top-$k$ neurons pass the causal test on at least $95\%$ of $50$ calibration images (cap $100$). Baselines: keeping neurons with score $\ge r\cdot\max$ ($r{=}0.5,0.25$), the top-$10$ by score, and random neurons in the same layers. Global constants shared by all models: $1.5$, $4.0$, $4.0$, $95\%$, $50$ images, cap $100$.
+
+\subsection{Causal test}
+For a held-out image, the maximum activation of every selected neuron is copied onto one random patch and set to zero on all other patches. The test succeeds if the shifted patch is above the outlier threshold and every other patch is below it. Success is the fraction of $100$ held-out images (disjoint from calibration), with Wilson $95\%$ intervals. Success shows that the neurons suffice to create an outlier on any patch and, since the activation is removed elsewhere, that they are necessary at that block; it does not explain why the model produces outliers.
+
+\subsection{Collateral effect and dense evaluation}
+Collateral: change in accuracy (zero-shot for CLIP-type models, $k$-NN otherwise) and mean cosine similarity of the final CLS features with and without the register, on $1000$ images. Dense: zero-shot foreground segmentation from the last-block CLS attention (head average, patches only; mIoU with threshold equal to the map mean, and threshold-free mAP) against the Pet trimap, and a linear probe on patch features; paired bootstrap over images for intervals. The extra-token-only control adds the token without shifting any neuron.
+\textbf{Implementation.} All experiments run on a free Colab T4 GPU in fp32 with timm and OpenCLIP; every number in this report is read from the saved run files in the repository.

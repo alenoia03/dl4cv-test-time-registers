@@ -1,0 +1,33 @@
+\section{Introduction}
+\label{sec:intro}
+Large Vision Transformers (ViTs) often develop a small number of patch tokens with a much larger norm than the rest, typically in uninformative regions, and the CLS attention concentrates on them~\cite{darcet2024registers}.
+In DINOv2-B on Oxford-IIIT Pet, $33\%$ of the CLS attention falls on the three highest-norm patches, against $1.2\%$ for a uniform map, and the attention maps stop highlighting the object (Fig.~\ref{fig:qual}).
+Darcet et al.~\cite{darcet2024registers} remove the artifacts by training models with extra \emph{register} tokens, which requires retraining.
+
+Jiang et al.~\cite{jiang2025registers} show that these outliers are created by a few MLP neurons. Adding one extra token and moving the activation of those neurons onto it mimics trained registers at test time, with no training.
+Applying the recipe to a new model still requires choices made by hand: the outlier threshold, the last layer in which to search and the number of neurons (in the released configurations, a threshold of $30$ for OpenCLIP-B and $150$ for DINOv2-L, layers up to $5$ and $17$, and $10$ and $45$ neurons).
+It is therefore not clear whether the recipe holds when these choices are automatic, across many ViTs, and with neurons different from the authors'.
+
+We make these choices automatic and evaluate the recipe with a causal test, controls and confidence intervals.
+\textbf{Contributions.}
+(1) An automatic procedure---outlier detection from the norm distribution, per-model detection block, $k$ from a causal test---evaluated on 17 ViTs (Sec.~\ref{sec:method}, \ref{sec:det}).
+(2) A direct comparison with the authors' neuron sets on OpenCLIP-B and DINOv2-L (Sec.~\ref{sec:authors}).
+(3) The effect on a dense task and on the final features, next to trained registers (DINOv2 reg4), and the relation between residual outlier and gain (Sec.~\ref{sec:dense}--\ref{sec:gain}).
+
+\begin{figure*}[t]\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize},
+ box/.style={draw, rounded corners=1.5pt, align=center, minimum height=8.5mm, text width=3.55cm, inner sep=2pt, fill=blue!6}]
+\node[box] (a) {\textbf{1. Images}\\ 400--500 calibration images};
+\node[box, right=7mm of a] (b) {\textbf{2. Patch norms}\\ at the output of every block};
+\node[box, right=7mm of b] (c) {\textbf{3. Outlier detection}\\ Otsu + Ashman $D$, else valley rule};
+\node[box, right=7mm of c] (d) {\textbf{4. Detection block}\\ largest median outlier/normal ratio};
+\node[box, below=5mm of a] (e) {\textbf{5. Neuron scores}\\ mean $|$activation$|$ on outlier patches};
+\node[box, right=7mm of e, fill=orange!14] (f) {\textbf{6. Causal $k$}\\ smallest $k$ with success $\ge 0.95$};
+\node[box, right=7mm of f] (g) {\textbf{7. Register shift}\\ activations moved to an extra token};
+\node[box, right=7mm of g, fill=green!8] (h) {\textbf{8. Evaluation}\\ causal test, controls, collateral, dense};
+\foreach \x/\y in {a/b,b/c,c/d,e/f,f/g,g/h} \draw[->] (\x) -- (\y);
+\draw[->] (d.south) -- ++(0,-2.5mm) -| ([yshift=0mm]e.north);
+\end{tikzpicture}
+\caption{Pipeline, run independently on every model. No step uses a per-model manual choice; the global constants are listed in Sec.~\ref{sec:method}.}
+\label{fig:pipeline}
+\end{figure*}
