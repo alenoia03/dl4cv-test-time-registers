@@ -128,4 +128,3 @@ copy or rename accordingly.
 - The `reg_dense_s1` results contain residual-norm fields written by a version of `reg_dense.py` that was not saved; `reg_ext.py` computes them with the same definition (see `src/COLAB_GUIDE.md` 9t).
 - Outlier score against gain: 9-10 models, one image subset (data-seed 1), one calibration seed, no correction for multiple comparisons; the inclusion criterion (causal-k success >= 0.95) was fixed after seeing DeiT-III-B.
 - The trained-register comparison uses different networks and a resolution (224 px) below the one they were trained at (518 px).
-- Novelty not verified.
