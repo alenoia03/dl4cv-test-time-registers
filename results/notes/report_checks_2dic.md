@@ -10,3 +10,14 @@
 
 ## Bibliografia
 Tutte le voci verificate il 2 dic su pagina ufficiale / arXiv. Hong et al. (arXiv 2607.16824), Baxevanakis et al. (arXiv 2603.25803) e Wu et al. (arXiv 2605.05206) sono state lette solo dalle pagine abstract, non dai PDF completi; per Wu non è stata letta la lista completa degli autori.
+
+## Addendum 3 dic 2026 - revisione di Gaia (verificata punto per punto prima di modificare)
+- A.4 di Jiang et al. (arXiv 2506.08010v5, HTML): soglia "three standard deviations above the mean patch norm"; top_layer = "layer at which outliers first emerge"; "sweeping top_k until the outliers are suppressed". Confermato -> abstract/intro non dicono piu' "set by hand" senza citare A.4; aggiunto paragrafo con ksweep (results/notes/ksweep_results.md).
+- RegToken: accettato a ECCV 2026 (pagina poster ECCV, repo e project page); bib passata a @inproceedings. Non attribuito alcun "criticismo" della scelta euristica (non verificato nel testo).
+- "Every choice automatic": corretto in conclusioni; DINOv2-L usa il blocco 22 degli autori (regola: 19, nessuna run completa). EVA02-L NON e' un'eccezione: i blocchi segnalati sono 22 (rapporto 1.246) e 23 (1.222), il massimo e' 22 (results/detect_scan_5_models/eva02clip-L14.json); la dicitura precedente "exceptions: DINOv2-L and EVA02-CLIP-L" era un errore e' stata rimossa. Collateral EVA02-L misurato all'ultimo blocco (23), set k=20: ora nella didascalia di Tab. 1.
+- Overlap: screening usa permutazione seed 0 di Imagenette val (500 img: 400 calibrazione + 100 held-out), collateral usa le prime 1000 della stessa permutazione (reg_collateral.py, eval_seed=0) -> 500/1000 in comune; dichiarato nei limiti.
+- Costanti globali: aggiunti sat-frac 0.9 (reg_screen.py --sat-frac) e griglia k {1,2,3,5,7,10,15,20,30,50,100} (reg_screen.py riga 517).
+- Fig. 2(a): il JSON (detect_block_rule/ob16_seed0, detect_layer 6) era GIA' al blocco 6 con soglia 22.78; era sbagliata solo l'etichetta ("last block") -> corretta in figura e didascalia.
+- Darcet et al.: "only appear after a sufficiently long training of a sufficiently big transformer", DINO eccezione (verificato su ar5iv/arXiv 2309.16588); frase aggiunta con DeiT-III-L onestamente segnalato come non spiegato.
+- "is is" rimosso; "h in R^{4d}" -> "4d units in the standard MLP, 2730 per block in EVA02-CLIP-L" (arch_info.n_neurons_per_layer = 2730).
+- Pagine: corpo 5 pagine (conclusioni a p. 5) + bibliografia (p. 5-6) + appendice (p. 7).

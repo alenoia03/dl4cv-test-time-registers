@@ -5,7 +5,7 @@ In DINOv2-B on Oxford-IIIT Pet, $33\%$ of the CLS attention falls on the three h
 Darcet et al.~\cite{darcet2024registers} remove the artifacts by training models with extra \emph{register} tokens, which requires retraining.
 
 Jiang et al.~\cite{jiang2025registers} show that these outliers are created by a few MLP neurons. Adding one extra token and moving the activation of those neurons onto it mimics trained registers at test time, with no training.
-Applying the recipe to a new model still requires choices made by hand: the outlier threshold, the last layer in which to search and the number of neurons (in the released configurations, a threshold of $30$ for OpenCLIP-B and $150$ for DINOv2-L, layers up to $5$ and $17$, and $10$ and $45$ neurons).
+Applying the recipe to a new model requires three choices: the outlier threshold, the last layer in which to search and the number of neurons. The paper suggests heuristics (App.~A.4: a threshold of three standard deviations above the mean patch norm, the layer where outliers first emerge, a sweep of the number of neurons until the outliers are suppressed), while the released configurations fix them per model (a threshold of $30$ for OpenCLIP-B and $150$ for DINOv2-L, layers up to $5$ and $17$, and $10$ and $45$ neurons).
 It is therefore not clear whether the recipe holds when these choices are automatic, across many ViTs, and with neurons different from the authors'.
 
 We make these choices automatic and evaluate the recipe with a causal test, controls and confidence intervals.

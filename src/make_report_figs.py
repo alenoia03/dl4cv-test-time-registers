@@ -23,7 +23,7 @@ fig, ax = plt.subplots(1, 2, figsize=(3.35, 1.45), gridspec_kw={'width_ratios': 
 a = ax[0]; a.stairs(np.maximum(np.array(cnt), 0.7), np.array(edges), fill=True, color=CY, alpha=.85, linewidth=0)
 a.set_yscale('log'); a.set_ylim(0.7, 6e4)
 a.axvline(math.log(thr), color=OR, lw=1.1, ls='--'); a.text(math.log(thr) + 0.05, 3e4, 'auto\nthreshold', color=OR, fontsize=6, va='top')
-a.set_xlabel('log patch norm'); a.set_ylabel('patches (log)'); a.set_title('(a) patch norms, last block', fontsize=6.8, loc='left', pad=3)
+a.set_xlabel('log patch norm'); a.set_ylabel('patches (log)'); a.set_title('(a) patch norms, block %d' % det, fontsize=6.8, loc='left', pad=3)
 b = ax[1]; b.plot(np.arange(len(ratios)), ratios, '-o', color=CY, lw=1.2, ms=2.8); b.set_yscale('log'); b.set_ylim(0.55, 80)
 b.axvline(det, color=OR, lw=1.1, ls='--'); b.text(det - 0.3, 70, 'block %d' % det, color=OR, fontsize=6, va='top', ha='right')
 b.set_xlabel('block'); b.set_ylabel('outlier / normal norm'); b.set_xticks(range(0, len(ratios), 2)); b.set_title('(b) ratio per block', fontsize=6.8, loc='left', pad=3)
