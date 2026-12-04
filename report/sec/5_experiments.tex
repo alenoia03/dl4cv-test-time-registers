@@ -69,7 +69,7 @@ Model & Set & $k$ & Succ. & $\Delta$mIoU & $\Delta$mAP\\
 \midrule
 OpenCLIP-B & ours (block 6) & 5 & 1.00 & $+0.099$ & $+0.138$\\
  & authors (blocks 3--5) & 10 & 0.99 & $+0.134$ & $+0.211$\\
- & ours, top-10 & 10 & 1.00 & $+0.148$ & $+0.230$\\
+ & ours, top-10 (blocks 4--6) & 10 & 1.00 & $+0.148$ & $+0.230$\\
 DINOv2-L & ours (block 17) & 10 & 0.98 & $+0.157$ & $+0.122$\\
  & authors (released) & 45 & 1.00 & $+0.156$ & $+0.120$\\
 \bottomrule
@@ -77,7 +77,7 @@ DINOv2-L & ours (block 17) & 10 & 0.98 & $+0.157$ & $+0.122$\\
 \caption{Our neurons vs.\ the authors' released sets. Success with the automatic threshold (100 held-out images); dense metrics on Pets (image subset 0). With the authors' threshold of $30$ the OpenCLIP-B success is $0.40$ (authors) vs.\ $0.59$ (ours).}
 \label{tab:authors}
 \end{table}
-For OpenCLIP-B, the released set (10 neurons in blocks 3--5, identical to the top-10 of our scores in layers $\le5$) and our causal-$k$ set (5 neurons in block 6) have no neuron in common, yet both move the outlier (Table~\ref{tab:authors}). On segmentation, the authors' set gains more ($+0.134$ vs.\ $+0.099$ mIoU); our top-10 set ($+0.148$) does better than theirs, which suggests that $k$ matters, but we did not test this. For DINOv2-L, our 10 neurons are all inside the authors' 45 and give the same gain ($+0.157$ vs.\ $+0.156$). With the authors' threshold of 30, success is lower for both sets, and the gap disappears with automatic thresholds; we did not test other thresholds.
+For OpenCLIP-B, the released set (10 neurons in blocks 3--5, identical to the top-10 of our scores in layers $\le5$) and our causal-$k$ set (5 neurons in block 6) have no neuron in common, yet both move the outlier (Table~\ref{tab:authors}). On segmentation, the authors' set gains more ($+0.134$ vs.\ $+0.099$ mIoU); our own top-10 set (blocks 4--6) gains more than both ($+0.148$), so on segmentation a larger $k$ than the causal minimum helps ($+0.099$ with $k{=}5$); we did not test this systematically. The authors' set and our top-10 have the same $k$ but differ in the layers searched (3--5 vs.\ 4--6). For DINOv2-L, our 10 neurons are all inside the authors' 45 and give the same gain ($+0.157$ vs.\ $+0.156$). With the authors' threshold of 30, success is lower for both sets, and the gap disappears with automatic thresholds; we did not test other thresholds.
 
 \textbf{Threshold suggested in App.~A.4.} We also ran the threshold of A.4, mean$+K\sigma$ of the patch norms, with $K\in\{2,3,4\}$ on OpenCLIP-B, DINOv2-B, DeiT-B and SigLIP, with the same scores and the same causal-$k$ procedure. These thresholds are $1.2$--$4.2\times$ ours and give smaller sets ($k=2$--$30$), all contained in ours, that pass the causal test at their own threshold ($0.97$--$1.00$). At our threshold they fail on OpenCLIP-B ($0.00$ for all $K$), DINOv2-B ($0.00$--$0.03$) and DeiT-B ($0.92$, $0.00$, $0.00$), and on SigLIP at $K{=}4$ ($0.35$; $1.00$ for $K{=}2,3$), because the other patches keep a larger residual norm (OpenCLIP-B: $39$--$62$ vs.\ $12.5$). A higher threshold thus gives a smaller set that leaves a larger residual norm on the other patches.
 

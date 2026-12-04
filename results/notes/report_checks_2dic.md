@@ -21,3 +21,9 @@ Tutte le voci verificate il 2 dic su pagina ufficiale / arXiv. Hong et al. (arXi
 - Darcet et al.: "only appear after a sufficiently long training of a sufficiently big transformer", DINO eccezione (verificato su ar5iv/arXiv 2309.16588); frase aggiunta con DeiT-III-L onestamente segnalato come non spiegato.
 - "is is" rimosso; "h in R^{4d}" -> "4d units in the standard MLP, 2730 per block in EVA02-CLIP-L" (arch_info.n_neurons_per_layer = 2730).
 - Pagine: corpo 5 pagine (conclusioni a p. 5) + bibliografia (p. 5-6) + appendice (p. 7).
+
+## Addendum 4 dic 2026 - revisione di Carlotta (verificata prima di modificare)
+- Didascalia Fig. 1 allineata a Sez. 3.1 (eccezione: blocco di DINOv2-L).
+- Sez. 5.2: il confronto "nostro top-10 (+0.148) vs autori (+0.134)" NON isola k: entrambi k=10, cambiano i layer (nostro top-10: 4,5,6; autori: 3,4,5; results/authors_sets, dense_openclip-B16.json). Il confronto su k e' causal-k (k=5, +0.099) vs top-10 (k=10, +0.148), stessi punteggi. Frase riscritta; etichetta tabella "blocks 4-6".
+- Sez. 4: dichiarato che le 1000 immagini del collateral includono le 500 di calibrazione/held-out (stessa permutazione seed 0).
+- Intro: soglia OpenCLIP-B 30 nel codice rilasciato (config `openclip_base.yaml`), 75 nel testo del paper (Jiang et al., Sez. 3.2); vedi claude/novelty_gaia_10nov.md e claude/a4_comparison_results.md.
